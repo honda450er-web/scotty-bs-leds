@@ -7,6 +7,7 @@
 <meta name="description" content="Channel letters, storefront signs and roofline lighting, built and installed by one shop in Swanton, OH. See your name or logo lit, then text for a quote.">
 <meta name="robots" content="noindex">
 <link rel="canonical" href="https://honda450er-web.github.io/scotty-bs-leds/">
+<meta name="build" content="20261227170844">
 <meta name="theme-color" content="#141213">
 <meta property="og:title" content="Scotty B's LEDs">
 <meta property="og:description" content="See your business name in lights. Custom LED signs and roofline lighting, built in Swanton, Ohio.">
@@ -121,6 +122,15 @@ shots.forEach((s,i)=>s.onclick=()=>{show(i);box.showModal()});
 box.onclick=e=>{const d=e.target.dataset?.d;if(e.target===box||d==='0')box.close();else if(d)show(at+ +d)};
 box.onkeydown=e=>{if(e.key==='ArrowRight')show(at+1);if(e.key==='ArrowLeft')show(at-1)};
 let x0=0;box.ontouchstart=e=>x0=e.touches[0].clientX;box.ontouchend=e=>{const d=e.changedTouches[0].clientX-x0;if(Math.abs(d)>50)show(at+(d<0?1:-1))};}
+</script>
+<script>
+// If this is an old saved copy, fetch the newest page and show it (once, and never while someone is using the designer)
+(async()=>{try{
+const mine=document.querySelector('meta[name=build]').content;let used=false;
+for(const t of['input','change','pointerdown'])addEventListener(t,()=>used=true,{once:true,capture:true});
+const html=await(await fetch(location.pathname,{cache:'reload'})).text(),now=(html.match(/name="build" content="(\d+)"/)||[])[1];
+if(now&&now>mine&&!used&&sessionStorage.getItem('fresh')!==now){sessionStorage.setItem('fresh',now);location.reload()}
+}catch{}})();
 </script>
 </body>
 </html>
