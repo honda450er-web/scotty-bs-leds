@@ -14,8 +14,8 @@
     ['Block', '400 100px "Russo One"'], ['Script', '400 100px Pacifico'],
     ['Round', '700 100px Fredoka'], ['Classic', '400 100px "Alfa Slab One"']
   ];
-  const state = { text: '', style: 'outline', color: 0, font: 0, roof: true, on: true };
-  let W = 0, H = 0, S = 1, wall = null, power = 0, raf = 0;
+  const state = { text: '', style: 'outline', color: 0, font: 0, roof: true, on: true, logo: null, photo: null, px: .5, py: .4, size: 1 };
+  let W = 0, H = 0, S = 1, wall = null, night = 1, box = null, power = 0, raf = 0;
 
   const make = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
   const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
@@ -24,6 +24,17 @@
   // Wall surface, before any light falls on it
   function buildWall() {
     const c = make(W * S, H * S), g = c.getContext('2d');
+    if (state.photo) {
+      // Visitor's own building: fill the frame, and work out how much to darken it for night
+      const p = state.photo, k = Math.max(c.width / p.width, c.height / p.height);
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(p, (c.width - p.width * k) / 2, (c.height - p.height * k) / 2, p.width * k, p.height * k);
+      const t = make(16, 16), h = t.getContext('2d'); h.drawImage(c, 0, 0, 16, 16);
+      const d = h.getImageData(0, 0, 16, 16).data; let sum = 0;
+      for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2];
+      night = Math.max(.3, Math.min(1, .2 / (sum / (768 * 255) + .01)));
+      wall = c; return;
+    }
     let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     g.scale(S, S);
     const plank = Math.max(34, W / 30);
@@ -65,7 +76,7 @@
   };
 
   // Fit the name on one or two lines, whichever comes out larger
-  function layout(top, bottom) {
+  function layout(cx, cy, maxW, maxH) {
     const text = state.text.trim() || 'Your Name', words = text.split(/\s+/), options = [[text]];
     for (let i = 1; i < words.length; i++) options.push([words.slice(0, i).join(' '), words.slice(i).join(' ')]);
     let best = null;
@@ -75,47 +86,63 @@
       const wide = Math.max(...m.map(a => a.actualBoundingBoxLeft + a.actualBoundingBoxRight));
       const up = Math.max(...m.map(a => a.actualBoundingBoxAscent)), down = Math.max(...m.map(a => a.actualBoundingBoxDescent));
       const step = (up + down) * 1.16, tall = up + down + step * (lines.length - 1);
-      const size = Math.min(W * (W < 600 ? .84 : .7) / wide, (bottom - top) * .66 / tall) * 100;
+      const size = Math.min(maxW / wide, maxH / tall) * 100;
       if (!best || size > best.size * 1.05) best = { lines, size, up: up * size / 100, step: step * size / 100, tall: tall * size / 100 };
     }
-    const y0 = (top + bottom) / 2 - best.tall / 2 + best.up;
-    return { size: best.size, rows: best.lines.map((t, i) => [t, W / 2, y0 + i * best.step]) };
+    const y0 = cy - best.tall / 2 + best.up;
+    return { size: best.size, rows: best.lines.map((t, i) => [t, cx, y0 + i * best.step]) };
   }
 
   function draw() {
     if (!W) return;
-    const color = COLORS[state.color][1], hot = mix(color, '#ffffff', .72), roofY = H * .12, groundY = H * .87;
-    const L = layout(roofY + 8, groundY), em = L.size, tube = Math.max(2.4, em * .052);
+    const color = COLORS[state.color][1], hot = mix(color, '#ffffff', .72), own = !!state.photo, logo = state.logo;
+    const roofY = own ? 0 : H * .12, groundY = own ? H : H * .87, roof_ = state.roof && !own;
+    const cx = own ? state.px * W : W / 2, cy = own ? state.py * H : (roofY + 8 + groundY) / 2;
+    const maxW = own ? W * .5 * state.size : W * (W < 600 ? .84 : .7), maxH = own ? H * .42 * state.size : (groundY - roofY) * .66;
+    const L = logo ? null : layout(cx, cy, maxW, maxH);
+    if (logo) { const k = Math.min(maxW / logo.width, maxH / logo.height); box = [cx - logo.width * k / 2, cy - logo.height * k / 2, logo.width * k, logo.height * k]; }
+    const em = logo ? Math.min(box[3], box[2] * .7) * .55 : L.size, tube = Math.max(2.4, em * .052);
     const each = (g, fn) => { setFont(g, em); L.rows.forEach(r => fn(r[0], r[1], r[2])); };
     const layer = fn => { const c = make(W * S, H * S), g = c.getContext('2d'); g.scale(S, S); fn(g); return c; };
+    const gap = em * .05, tints = {};
+    // The logo's silhouette in one colour, grown outward by r
+    const grow = (g, r, col) => {
+      if (!tints[col]) { const c = tints[col] = make(box[2] * S, box[3] * S), q = c.getContext('2d'); q.drawImage(logo, 0, 0, c.width, c.height); q.globalCompositeOperation = 'source-in'; q.fillStyle = col; q.fillRect(0, 0, c.width, c.height); }
+      if (r <= 0) { g.drawImage(tints[col], ...box); return; }
+      const steps = Math.max(12, Math.min(40, Math.round(r * 2.5)));
+      for (let i = 0; i < steps; i++) { const a = i / steps * Math.PI * 2; g.drawImage(tints[col], box[0] + Math.cos(a) * r, box[1] + Math.sin(a) * r, box[2], box[3]); }
+      g.drawImage(tints[col], ...box);
+    };
     // A ring around the letters: from distance a to distance b outside the edge
     const ring = (a, b, col) => layer(g => {
+      if (logo) { grow(g, b, col); g.globalCompositeOperation = 'destination-out'; grow(g, a, '#000000'); return; }
       g.strokeStyle = g.fillStyle = col; g.lineWidth = b * 2; each(g, (t, x, y) => g.strokeText(t, x, y));
       g.globalCompositeOperation = 'destination-out';
       each(g, (t, x, y) => g.fillText(t, x, y));
       if (a > 0) { g.lineWidth = a * 2; each(g, (t, x, y) => g.strokeText(t, x, y)); }
     });
-    const lit = state.style === 'outline' ? ring(0, tube, color) : state.style === 'halo' ? ring(0, em * .075, color)
+    const lit = logo && state.style === 'face' ? layer(g => { g.imageSmoothingQuality = 'high'; g.drawImage(logo, ...box); }) : logo && state.style === 'outline' ? ring(gap, gap + tube, color) : state.style === 'outline' ? ring(0, tube, color) : state.style === 'halo' ? ring(0, em * .075, color)
       : layer(g => { g.fillStyle = color; each(g, (t, x, y) => g.fillText(t, x, y)); });
 
     // Everything that gives off light
     const glow = make(W, H), e = glow.getContext('2d');
     e.globalAlpha = power; e.drawImage(lit, 0, 0, W, H);
-    if (state.roof) { e.fillStyle = color; e.fillRect(0, roofY - 2, W, 5); }
+    if (roof_) { e.fillStyle = color; e.fillRect(0, roofY - 2, W, 5); }
     const spill = bloom(glow, [0, .06, .16, .36, .7, 1.2, 1.7]);
 
     // Light on the wall, then the wall's own surface multiplied in
     const light = make(W, H), l = light.getContext('2d');
     const amb = l.createLinearGradient(0, 0, 0, H);
-    amb.addColorStop(0, '#2a2c39'); amb.addColorStop(1, '#1a1b24');
+    const n = own ? night : 0, tone = (r, g, b) => `rgb(${r},${g},${b})`;
+    amb.addColorStop(0, own ? tone(205 * n, 212 * n, 255 * n) : '#2a2c39'); amb.addColorStop(1, own ? tone(190 * n, 195 * n, 235 * n) : '#1a1b24');
     l.fillStyle = amb; l.fillRect(0, 0, W, H);
     l.globalCompositeOperation = 'lighter';
-    const gain = state.style === 'face' ? 1 : 2;
+    const gain = logo && state.style === 'face' ? 1 : state.style === 'face' ? 1 : 2;
     // Cap each channel at the LED colour so strong light stays the right hue instead of drifting to yellow
     const cast = make(W, H), k = cast.getContext('2d');
     k.fillStyle = '#000'; k.fillRect(0, 0, W, H); k.globalCompositeOperation = 'lighter';
     for (let i = 0; i < gain; i++) k.drawImage(spill, 0, 0, W, H);
-    k.globalCompositeOperation = 'darken'; k.fillStyle = color; k.fillRect(0, 0, W, H);
+    if (!logo || state.style !== 'face') { k.globalCompositeOperation = 'darken'; k.fillStyle = color; k.fillRect(0, 0, W, H); }
     l.drawImage(cast, 0, 0);
 
     ctx.setTransform(S, 0, 0, S, 0, 0);
@@ -124,6 +151,7 @@
     ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(light, 0, 0, W, H);
     ctx.globalCompositeOperation = 'source-over';
 
+    if (!own) {
     // Roof edge
     const roof = ctx.createLinearGradient(0, 0, 0, roofY);
     roof.addColorStop(0, '#0b0a0c'); roof.addColorStop(1, '#1b191c');
@@ -136,6 +164,7 @@
       ctx.globalAlpha = power; ctx.fillStyle = color; ctx.fillRect(0, roofY - 2, W, 5);
       ctx.fillStyle = hot; ctx.fillRect(0, roofY - .5, W, 2); ctx.globalAlpha = 1;
     }
+    }
 
     const shade = (depth, col) => {
       for (let d = depth; d > 0; d -= .8) { ctx.fillStyle = col; each(ctx, (t, x, y) => ctx.fillText(t, x + d * .35, y + d)); }
@@ -143,7 +172,26 @@
     const add = (img, a) => { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a; ctx.drawImage(img, 0, 0, W, H); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; };
     const near = bloom(glow, [0, .3, .3, .22, .12]);
 
-    if (state.style === 'outline') {
+    if (logo) {
+      const art = a => { ctx.globalAlpha = a; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(logo, ...box); ctx.globalAlpha = 1; };
+      const put = c => ctx.drawImage(c, 0, 0, W, H);
+      if (state.style === 'outline') {
+        // Panel cut to the logo's shape, with LED tracing the outside of it
+        put(layer(g => { g.translate(em * .012, em * .035); grow(g, gap + tube * 2.6, '#000000'); }));
+        put(layer(g => grow(g, gap + tube * 2.6, mix(color, '#2a2729', .8)))); put(layer(g => grow(g, gap + tube * 2.2, '#0d0b0d')));
+        art(.5 + .5 * power); put(ring(gap, gap + tube, '#77716f'));
+        ctx.globalAlpha = power; put(lit); put(ring(gap + tube * .3, gap + tube * .72, hot)); ctx.globalAlpha = 1;
+        add(near, .7);
+      } else if (state.style === 'face') {
+        for (let d = em * .07; d > 0; d -= 1) put(layer(g => { g.translate(d * .35, d); grow(g, 1.5, '#0c0a0b'); }));
+        art(1); ctx.globalAlpha = .55 * (1 - power); put(layer(g => grow(g, 0, '#2a2729'))); ctx.globalAlpha = 1;
+        add(near, .5);
+      } else {
+        add(near, .12); ctx.globalAlpha = .75 * power; put(bloom(lit, [.3, .5, .2])); ctx.globalAlpha = 1;
+        put(layer(g => { g.translate(em * .012, em * .03); grow(g, 1, '#050405'); })); art(1);
+        ctx.globalAlpha = .28; put(layer(g => grow(g, 0, '#0d0b0d'))); ctx.globalAlpha = 1;
+      }
+    } else if (state.style === 'outline') {
       // Backing panel cut to the shape of the name
       ctx.lineWidth = em * .25;
       ctx.strokeStyle = '#000000'; each(ctx, (t, x, y) => ctx.strokeText(t, x + em * .012, y + em * .03));
@@ -171,6 +219,7 @@
       ctx.fillStyle = f; each(ctx, (t, x, y) => ctx.fillText(t, x, y));
     }
 
+    if (own) return;
     // Wet pavement: a squeezed, softened mirror of the wall
     const gh = H - groundY, small = make(W / 2, gh), m = small.getContext('2d');
     m.translate(0, small.height); m.scale(1, -1);
@@ -201,9 +250,11 @@
   function update() {
     const name = state.text.trim(), color = COLORS[state.color][0].toLowerCase();
     const style = STYLES.find(s => s[0] === state.style)[1].toLowerCase();
-    const msg = `Hi Scotty, I made a sign idea on your website: ${name ? `"${name}", ` : ''}${style} in ${color}, ${FONTS[state.font][0].toLowerCase()} lettering${state.roof ? ', with roofline lighting' : ''}. Can I get a quote?`;
+    const place = state.photo ? ' on a photo of my building' : '';
+    const msg = state.logo ? `Hi Scotty, I turned my logo into a sign${place} on your website: ${style}${state.style === 'face' ? '' : ` in ${color}`}. I'll send the picture next. Can I get a quote?`
+      : `Hi Scotty, I made a sign idea${place} on your website: ${name ? `"${name}", ` : ''}${style} in ${color}, ${FONTS[state.font][0].toLowerCase()} lettering${state.roof && !state.photo ? ', with roofline lighting' : ''}. Can I get a quote?`;
     $('send').href = `sms:${PHONE}?&body=${encodeURIComponent(msg)}`;
-    canvas.setAttribute('aria-label', `Preview of a sign reading ${name || 'Your Name'}, ${style} in ${color}${state.roof ? ' with matching roofline lighting' : ''}, ${state.on ? 'lit at night' : 'switched off'}`);
+    canvas.setAttribute('aria-label', state.logo ? `Preview of your logo as a lit sign${place}` : `Preview of a sign reading ${name || 'Your Name'}, ${style} in ${color}${state.photo ? ' on your building' : state.roof ? ' with matching roofline lighting' : ''}, ${state.on ? 'lit at night' : 'switched off'}`);
     draw();
   }
 
@@ -221,11 +272,73 @@
   $('power').onclick = () => {
     state.on = !state.on; $('power').setAttribute('aria-pressed', state.on); update(); animatePower();
   };
-  $('save').onclick = () => canvas.toBlob(b => {
+  const say = t => { $('saved').textContent = t; };
+  const canShare = (() => { try { return matchMedia('(pointer: coarse)').matches && navigator.canShare({ files: [new File(['x'], 'x.png', { type: 'image/png' })] }); } catch { return false; } })();
+  if (canShare) $('save').textContent = 'Share picture';
+  $('save').onclick = () => canvas.toBlob(async b => {
+    if (canShare) {
+      try { await navigator.share({ files: [new File([b], 'my-sign-idea.png', { type: 'image/png' })] }); return; }
+      catch (e) { if (e.name === 'AbortError') return; }
+    }
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(b), download: 'my-sign-idea.png' });
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    $('saved').textContent = 'Picture saved. Attach it to your text to Scotty.';
-  });
+    say('Picture saved. Attach it to your text to Scotty.');
+  }, 'image/png');
+
+  // Pictures stay on the visitor's device: they are only drawn on this page
+  async function readImage(file, max) {
+    const url = URL.createObjectURL(file), img = new Image();
+    try { img.src = url; await img.decode(); } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+    const w = img.naturalWidth || 600, h = img.naturalHeight || 600, k = Math.min(1, max / Math.max(w, h)), c = make(w * k, h * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c;
+  }
+  // Drop a flat background (from the edges in), trim, and light up all-dark logos in white
+  function cutOut(c) {
+    const g = c.getContext('2d'), im = g.getImageData(0, 0, c.width, c.height), d = im.data, w = c.width, h = c.height;
+    const far = (i, j) => Math.abs(d[i] - d[j]) + Math.abs(d[i + 1] - d[j + 1]) + Math.abs(d[i + 2] - d[j + 2]);
+    const corners = [0, w - 1, (h - 1) * w, h * w - 1].map(i => i * 4);
+    if (corners.every(i => d[i + 3] > 250 && far(i, 0) < 60)) {
+      const ref = [d[0], d[1], d[2]], seen = new Uint8Array(w * h), q = [];
+      const near = p => Math.abs(d[p * 4] - ref[0]) + Math.abs(d[p * 4 + 1] - ref[1]) + Math.abs(d[p * 4 + 2] - ref[2]) < 90;
+      const visit = p => { if (!seen[p] && near(p)) { seen[p] = 1; q.push(p); } };
+      for (let x = 0; x < w; x++) { visit(x); visit((h - 1) * w + x); }
+      for (let y = 0; y < h; y++) { visit(y * w); visit(y * w + w - 1); }
+      while (q.length) { const p = q.pop(), x = p % w; if (x) visit(p - 1); if (x < w - 1) visit(p + 1); if (p >= w) visit(p - w); if (p < w * (h - 1)) visit(p + w); }
+      for (let p = 0; p < w * h; p++) if (seen[p]) d[p * 4 + 3] = 0;
+    }
+    let sum = 0, n = 0, x0 = w, x1 = 0, y0 = h, y1 = 0;
+    for (let p = 0; p < w * h; p++) if (d[p * 4 + 3] > 40) {
+      const x = p % w, y = (p / w) | 0; n++; sum += Math.max(d[p * 4], d[p * 4 + 1], d[p * 4 + 2]);
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    if (!n) return null;
+    if (sum / n < 80) for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = 245;
+    g.putImageData(im, 0, 0);
+    const o = make(x1 - x0 + 1, y1 - y0 + 1); o.getContext('2d').drawImage(c, -x0, -y0); return o;
+  }
+  function mode() {
+    $('fonts').parentElement.disabled = !!state.logo;
+    $('sizer').hidden = !state.photo; $('roofwrap').hidden = !!state.photo;
+    $('reset').hidden = !state.photo && !state.logo;
+    canvas.classList.toggle('drag', !!state.photo);
+    buildWall(); update();
+  }
+  const pick = (id, fn) => { $(id).onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try { await fn(f); mode(); } catch { say('That file would not open. Try a JPG or PNG.'); }
+  }; };
+  pick('logo', async f => { const l = cutOut(await readImage(f, 700)); if (!l) throw 0; state.logo = l; say('Your logo is a sign. It stays on your device until you send it.'); });
+  pick('photo', async f => { state.photo = await readImage(f, 1800); say('Drag the sign into place. Your photo stays on your device.'); });
+  $('size').oninput = e => { state.size = +e.target.value; draw(); };
+  $('reset').onclick = () => { state.logo = state.photo = null; state.px = .5; state.py = .4; state.size = 1; $('size').value = 1; say(''); mode(); };
+  $('name').addEventListener('input', () => { if (state.logo) { state.logo = null; mode(); } });
+  const move = e => {
+    if (!state.photo || !(e.buttons || e.type === 'pointerdown')) return;
+    const r = canvas.getBoundingClientRect();
+    state.px = Math.max(.05, Math.min(.95, (e.clientX - r.left) / r.width)); state.py = Math.max(.05, Math.min(.95, (e.clientY - r.top) / r.height)); draw();
+  };
+  canvas.onpointerdown = e => { if (state.photo) { canvas.setPointerCapture(e.pointerId); move(e); } };
+  canvas.onpointermove = move;
   document.querySelectorAll('[data-try]').forEach(b => b.onclick = () => {
     const i = STYLES.findIndex(s => s[0] === b.dataset.try);
     $(`styles-${i}`).checked = true; state.style = b.dataset.try; update();

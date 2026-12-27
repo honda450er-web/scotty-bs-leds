@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Scotty B's LEDs | Custom LED signs in Toledo &amp; Northwest Ohio</title>
-<meta name="description" content="Channel letters, cabinet signs, storefront signs and LED roofline lighting. Designed, built and installed in-house in Swanton, serving Toledo, Northwest Ohio and Southeast Michigan. Call or text (419) 481-3567.">
+<title>Custom LED Signs in Toledo, OH | Scotty B's LEDs</title>
+<meta name="description" content="Channel letters, storefront signs and roofline lighting, built and installed by one shop in Swanton, OH. See your name or logo lit, then text for a quote.">
 <meta name="robots" content="noindex">
+<link rel="canonical" href="https://honda450er-web.github.io/scotty-bs-leds/">
 <meta name="theme-color" content="#141213">
 <meta property="og:title" content="Scotty B's LEDs">
 <meta property="og:description" content="See your business name in lights. Custom LED signs and roofline lighting, built in Swanton, Ohio.">
@@ -17,33 +18,37 @@
 <link rel="icon" href="images/icon.png"><link rel="apple-touch-icon" href="images/icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Fredoka:wght@700&family=Pacifico&family=Russo+One&family=Saira:wdth,wght@75..125,400..800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Saira:wdth,wght@75..125,400..800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=Fredoka:wght@700&family=Pacifico&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"LocalBusiness","name":"Scotty B's LEDs LLC","image":"https://honda450er-web.github.io/scotty-bs-leds/images/share.jpg","url":"https://honda450er-web.github.io/scotty-bs-leds/","telephone":"+1-419-481-3567","email":"scottybleds@gmail.com","address":{"@type":"PostalAddress","streetAddress":"11746 Airport Hwy","addressLocality":"Swanton","addressRegion":"OH","postalCode":"43558","addressCountry":"US"},"areaServed":["Swanton OH","Toledo OH","Maumee OH","Sylvania OH","Perrysburg OH","Bowling Green OH","Wauseon OH","Bryan OH","Monroe MI"],"sameAs":["https://www.facebook.com/scottybleds"]}
 </script>
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <a class="skip" href="#work">Skip to our work</a>
 <header><div class="in">
-<a href="#top" aria-label="Scotty B's LEDs, top of page"><img src="images/logo.png" alt="Scotty B's LED" width="560" height="477"></a>
+<a href="#top" aria-label="Scotty B's LEDs, top of page"><img src="images/logo-s.webp" alt="Scotty B's LED" width="560" height="477"></a>
 <nav aria-label="Main"><a href="#work">Work</a><a href="#services">Services</a><a href="#process">How it works</a><a href="#questions">Questions</a><a href="#contact">Contact</a></nav>
 <a class="btn solid" href="tel:+14194813567">(419) 481-3567</a>
 </div></header>
 <main>
 <section class="hero" id="top">
-<div class="in head"><h1>See your name in lights</h1>
-<p>Custom LED signs and roofline lighting, designed, built and installed by one shop in Swanton, Ohio.</p></div>
+<div class="in head"><h1>Custom LED signs for Toledo businesses</h1>
+<p>Type your name or add your logo and see it lit. Then I design, build and install the real one from my shop in Swanton, Ohio.</p></div>
 <div class="stage"><canvas id="scene" role="img" aria-label="Preview of a lit sign on a building at night"></canvas>
-<button id="power" type="button" aria-pressed="true"><i></i>Power</button></div>
+<button id="power" type="button" aria-pressed="true"><i></i>Power</button><p id="saved" role="status"></p></div>
 <div class="in panel">
-<div class="f name"><label for="name">Type your business name</label><input id="name" maxlength="28" placeholder="Your Name" autocomplete="organization" spellcheck="false"></div>
+<div class="f name"><label for="name">Type your business name</label><input id="name" maxlength="28" placeholder="Your Name" autocomplete="organization" spellcheck="false"><label class="file btn solid"><input type="file" id="logo" accept="image/png,image/jpeg,image/webp,image/svg+xml">Or add your logo</label></div>
 <fieldset class="f"><legend>Sign style</legend><div class="seg" id="styles"></div></fieldset>
 <fieldset class="f"><legend>Lettering</legend><div class="seg" id="fonts"></div></fieldset>
 <fieldset class="f"><legend>LED color</legend><div class="dots" id="colors"></div></fieldset>
-<label class="roof"><input type="checkbox" id="roof" checked><span></span>Roofline lighting</label>
-<div class="acts"><a class="btn solid" id="send" href="sms:+14194813567">Text Scotty this idea</a><button class="btn line" id="save" type="button">Save picture</button></div>
-<p class="fine">This is a quick sketch to start the conversation. Scotty designs the real one to fit your building. <span id="saved" role="status"></span></p>
+<div class="tools"><label class="roof" id="roofwrap"><input type="checkbox" id="roof" checked><span></span>Roofline lighting</label>
+<label class="file btn line"><input type="file" id="photo" accept="image/png,image/jpeg,image/webp">Use my building</label>
+<label id="sizer" hidden>Sign size <input type="range" id="size" min=".35" max="1.9" step=".01" value="1"></label>
+<button class="link" id="reset" type="button" hidden>Start over</button>
+<div class="acts"><a class="btn solid" id="send" href="sms:+14194813567">Text Scotty this idea</a><button class="btn line" id="save" type="button">Save picture</button></div></div>
+<p class="fine">This is a quick sketch to start the conversation. The real one gets designed to fit your building.</p>
 </div></section>
 
 <section class="facts" aria-label="Why Scotty B's"><ul class="in">
@@ -52,18 +57,18 @@
 
 <section id="work">
 <figure class="wide"><img src="images/black-rose.webp" srcset="images/black-rose-s.webp 640w, images/black-rose.webp 1206w" sizes="100vw" width="1206" height="620" alt="Black Rose Cigar Lounge at dusk with glowing red letters, a neon-style rose and red LED lines along the roof" loading=lazy>
-<figcaption class="in"><h2>The real thing, after dark</h2><p>Black Rose Cigar Lounge, with lit letters, a custom rose and LED along the roofline.</p></figcaption></figure>
+<figcaption class="in"><h2>LED signs at work after dark</h2><p>Black Rose Cigar Lounge, with lit letters, a custom rose and LED along the roofline.</p></figcaption></figure>
 <div class="in band" id="gallery">
 <div class="row"><button type="button" class="shot w" style="--r:1.945" data-c="Kansei Wheel Co."><span><img src="images/kansei.webp" srcset="images/kansei-s.webp 640w, images/kansei.webp 1206w" sizes="(max-width:700px) 92vw, 50vw" width="1206" height="620" alt="Kansei Wheel Co. sign outlined in red and yellow light" loading=lazy></span><b>Kansei Wheel Co.</b></button><button type="button" class="shot w" style="--r:1.023" data-c="Roosters"><span><img src="images/roosters.webp" srcset="images/roosters-s.webp 640w, images/roosters.webp 900w" sizes="(max-width:700px) 92vw, 50vw" width="900" height="880" alt="Roosters pole sign with a red LED border at night" loading=lazy></span><b>Roosters</b></button></div>
-<div class="row"><button type="button" class="shot w" style="--r:1.466" data-c="Rimfix"><span><img src="images/rimfix.webp" srcset="images/rimfix-s.webp 640w, images/rimfix.webp 1050w" sizes="(max-width:700px) 92vw, 50vw" width="1050" height="716" alt="Rimfix sign with red letters and a glowing wheel" loading=lazy></span><b>Rimfix</b></button><button type="button" class="shot" style="--r:0.653" data-c="Coors Light and Atlanta Braves"><span><img src="images/coors-braves.webp" srcset="images/coors-braves-s.webp 640w, images/coors-braves.webp 790w" sizes="(max-width:700px) 92vw, 50vw" width="790" height="1210" alt="Neon-style Coors Light and Atlanta Braves signs" loading=lazy></span><b>Coors Light and Atlanta Braves</b></button><button type="button" class="shot" style="--r:1.113" data-c="Good Subs, Toledo"><span><img src="images/good-subs.webp" srcset="images/good-subs-s.webp 640w, images/good-subs.webp 890w" sizes="(max-width:700px) 92vw, 50vw" width="890" height="800" alt="Good Subs round sign with a red and yellow halo" loading=lazy></span><b>Good Subs, Toledo</b></button></div>
+<div class="row"><button type="button" class="shot w" style="--r:1.466" data-c="Rimfix"><span><img src="images/rimfix.webp" srcset="images/rimfix-s.webp 640w, images/rimfix.webp 1050w" sizes="(max-width:700px) 92vw, 50vw" width="1050" height="716" alt="Rimfix sign with red letters and a glowing wheel" loading=lazy></span><b>Rimfix</b></button><button type="button" class="shot" style="--r:0.653" data-c="Coors Light and Atlanta Braves"><span><img src="images/coors-braves.webp" srcset="images/coors-braves-s.webp 640w, images/coors-braves.webp 790w" sizes="(max-width:700px) 46vw, 50vw" width="790" height="1210" alt="Neon-style Coors Light and Atlanta Braves signs" loading=lazy></span><b>Coors Light and Atlanta Braves</b></button><button type="button" class="shot" style="--r:1.113" data-c="Good Subs, Toledo"><span><img src="images/good-subs.webp" srcset="images/good-subs-s.webp 640w, images/good-subs.webp 890w" sizes="(max-width:700px) 46vw, 50vw" width="890" height="800" alt="Good Subs round sign with a red and yellow halo" loading=lazy></span><b>Good Subs, Toledo</b></button></div>
 <div class="row"><button type="button" class="shot w" style="--r:1.286" data-c="Los Pollo Loco food truck"><span><img src="images/los-pollo-loco.webp" srcset="images/los-pollo-loco-s.webp 640w, images/los-pollo-loco.webp 1106w" sizes="(max-width:700px) 92vw, 50vw" width="1106" height="860" alt="Food truck with glowing lettering and a chicken character" loading=lazy></span><b>Los Pollo Loco food truck</b></button><button type="button" class="shot w" style="--r:1.663" data-c="Holley Performance Brands"><span><img src="images/holley.webp" srcset="images/holley-s.webp 640w, images/holley.webp 1064w" sizes="(max-width:700px) 92vw, 50vw" width="1064" height="640" alt="Two people holding a large lit Holley sign" loading=lazy></span><b>Holley Performance Brands</b></button></div>
-<div class="row"><button type="button" class="shot w" style="--r:2.193" data-c="SRT garage signs"><span><img src="images/srt.webp" srcset="images/srt-s.webp 640w, images/srt.webp 1206w" sizes="(max-width:700px) 92vw, 50vw" width="1206" height="550" alt="Two SRT signs in blue and red with lit cat heads" loading=lazy></span><b>SRT garage signs</b></button><button type="button" class="shot" style="--r:1.014" data-c="DeWalt on diamond plate"><span><img src="images/dewalt.webp" srcset="images/dewalt-s.webp 640w, images/dewalt.webp 1166w" sizes="(max-width:700px) 92vw, 50vw" width="1166" height="1150" alt="DeWalt sign with white light on yellow diamond plate" loading=lazy></span><b>DeWalt on diamond plate</b></button><button type="button" class="shot" style="--r:1.018" data-c="Diggers dimensional sign"><span><img src="images/diggers.webp" srcset="images/diggers-s.webp 640w, images/diggers.webp 1140w" sizes="(max-width:700px) 92vw, 50vw" width="1140" height="1120" alt="Black, white and red Diggers sign with a heart and record" loading=lazy></span><b>Diggers dimensional sign</b></button></div>
+<div class="row"><button type="button" class="shot w" style="--r:2.193" data-c="SRT garage signs"><span><img src="images/srt.webp" srcset="images/srt-s.webp 640w, images/srt.webp 1206w" sizes="(max-width:700px) 92vw, 50vw" width="1206" height="550" alt="Two SRT signs in blue and red with lit cat heads" loading=lazy></span><b>SRT garage signs</b></button><button type="button" class="shot" style="--r:1.014" data-c="DeWalt on diamond plate"><span><img src="images/dewalt.webp" srcset="images/dewalt-s.webp 640w, images/dewalt.webp 1166w" sizes="(max-width:700px) 46vw, 50vw" width="1166" height="1150" alt="DeWalt sign with white light on yellow diamond plate" loading=lazy></span><b>DeWalt on diamond plate</b></button><button type="button" class="shot" style="--r:1.018" data-c="Diggers dimensional sign"><span><img src="images/diggers.webp" srcset="images/diggers-s.webp 640w, images/diggers.webp 1140w" sizes="(max-width:700px) 46vw, 50vw" width="1140" height="1120" alt="Black, white and red Diggers sign with a heart and record" loading=lazy></span><b>Diggers dimensional sign</b></button></div>
 </div></section>
 
 <section class="band white" id="services"><div class="in">
-<h2>Three ways to light a sign</h2>
-<div class="kinds"><article><img src="images/kansei.webp" srcset="images/kansei-s.webp 640w, images/kansei.webp 1206w" sizes="(max-width:700px) 92vw, 33vw" width="1206" height="620" alt="Kansei sign drawn in outlined light" loading=lazy><h3>LED outline</h3><p>Bright flexible LED traces every letter, mounted on a panel cut to shape. The neon look, without the glass.</p><button type="button" class="link" data-try="outline">Try it on your name</button></article><article><img src="images/roosters.webp" srcset="images/roosters-s.webp 640w, images/roosters.webp 900w" sizes="(max-width:700px) 92vw, 33vw" width="900" height="880" alt="Roosters sign with a glowing face" loading=lazy><h3>Lit letters and cabinets</h3><p>The front of the sign itself glows, so the name reads clearly from the road. Channel letters and cabinet signs work this way.</p><button type="button" class="link" data-try="face">Try it on your name</button></article><article><img src="images/good-subs.webp" srcset="images/good-subs-s.webp 640w, images/good-subs.webp 890w" sizes="(max-width:700px) 92vw, 33vw" width="890" height="800" alt="Good Subs sign glowing from behind" loading=lazy><h3>Halo glow</h3><p>Light shines out from behind dark letters and washes the wall. Quiet, sharp and hard to miss.</p><button type="button" class="link" data-try="halo">Try it on your name</button></article></div>
-<h2 class="also">And everything around it</h2>
+<h2>Three ways to light your sign</h2>
+<div class="kinds"><article><img src="images/kansei.webp" srcset="images/kansei-s.webp 640w, images/kansei.webp 1206w" sizes="(max-width:700px) 92vw, 33vw" width="1206" height="620" alt="Kansei sign drawn in outlined light" loading=lazy><h3>LED outline</h3><p>Bright flexible LED traces every letter, mounted on a panel cut to shape. The neon look, without the glass.</p><button type="button" class="link" data-try="outline">Try it on your name</button></article><article><img src="images/roosters.webp" srcset="images/roosters-s.webp 640w, images/roosters.webp 900w" sizes="(max-width:700px) 92vw, 33vw" width="900" height="880" alt="Roosters sign with a glowing face" loading=lazy><h3>Lit letters and cabinets</h3><p>The front of the sign itself glows, so the name reads clearly from the road. Channel letters and cabinet signs work this way.</p><button type="button" class="link" data-try="face">Try it on your name</button></article><article><img src="images/good-subs.webp" srcset="images/good-subs-s.webp 640w, images/good-subs.webp 890w" sizes="(max-width:700px) 92vw, 33vw" width="890" height="800" alt="Good Subs sign glowing from behind" loading=lazy><h3>Halo glow</h3><p>Light shines out from behind dark letters and washes the wall. It looks best on a wall with room for the glow.</p><button type="button" class="link" data-try="halo">Try it on your name</button></article></div>
+<h2 class="also">What I build, install and fix</h2>
 <ul class="more">
 <li><h3>Storefront signs</h3><p>Full channel letter sets, cabinet signs and wall signs, start to finish.</p></li>
 <li><h3>Roofline and outlines</h3><p>LED that traces the building, at one location or several.</p></li>
@@ -81,6 +86,7 @@
 <li><h3>I pull the permit</h3><p>For Toledo-area installs, I handle the permit side for you.</p></li>
 <li><h3>I build and install</h3><p>Made in the Swanton shop and installed on your building, all in-house.</p></li>
 </ol>
+<div class="ask"><p><b>For a faster quote, text me:</b> a photo of the front of your building, your logo, and the town you're in.</p><a class="btn solid" href="sms:+14194813567">Text a photo</a></div>
 <div class="jobs"><h2>A few favorite jobs</h2><ul>
 <li><h3>Finders Records</h3><small>Bowling Green</small><p>A full channel letter install that brought their sign back to life.</p></li>
 <li><h3>Good Subs</h3><small>Toledo</small><p>Wall sign, OPEN sign and lighting, permitted and installed.</p></li>
@@ -91,7 +97,7 @@
 <section class="band white" id="questions"><div class="in qa"><h2>What everyone asks first</h2><div>
 <details open><summary>How much does a sign cost?</summary><p>Every sign is custom, so every quote is too. Size, style and where it mounts all matter. Text a photo of your building and your logo, and I'll work up a price for your job.</p></details>
 <details><summary>How long will it take?</summary><p>It depends on the sign and whether it needs a permit. Design, build and install all happen in-house, which keeps turnaround fast.</p></details>
-<details><summary>Do I need a permit?</summary><p>It depends on the sign and where you are. For Toledo-area installs, I handle the permit side for you.</p></details>
+<details><summary>Do I need a permit?</summary><p>Usually, yes. Toledo's sign code calls for a permit on most new signs, and the electrical work can need its own. Other towns set their own rules. For Toledo-area installs, I handle the permit side for you.</p></details>
 <details><summary>Do you travel?</summary><p>I cover Toledo, Northwest Ohio and Southeast Michigan. For bigger jobs, I'll travel.</p></details>
 </div></div></section>
 
@@ -104,10 +110,10 @@
 <div><dt>See more</dt><dd><a href="https://www.facebook.com/scottybleds" target="_blank" rel="noopener">Scotty B's LEDs on Facebook</a></dd></div></dl>
 </div></section>
 </main>
-<footer><div class="in"><img src="images/logo.png" alt="" width="560" height="477" loading="lazy"><p>Scotty B's LEDs LLC, Swanton, Ohio</p></div></footer>
+<footer><div class="in"><img src="images/logo-s.webp" alt="" width="560" height="477" loading="lazy"><p>Scotty B's LEDs LLC, Swanton, Ohio</p></div></footer>
 <div class="bar"><a class="btn solid" href="sms:+14194813567">Text</a><a class="btn line" href="tel:+14194813567">Call</a></div>
 <dialog id="box" aria-label="Photo viewer"><img alt=""><div><span></span><button type="button" data-d="-1">Back</button><button type="button" data-d="1">Next</button><button type="button" data-d="0">Close</button></div></dialog>
-<script src="sign.js?v=2"></script>
+<script src="sign.js?v=3"></script>
 <script>
 {const box=document.getElementById('box'),big=box.querySelector('img'),shots=[...document.querySelectorAll('.shot')];let at=0;
 const show=i=>{at=(i+shots.length)%shots.length;const p=shots[at].querySelector('img');big.src=p.getAttribute('src');big.alt=p.alt;box.querySelector('span').textContent=shots[at].dataset.c};
