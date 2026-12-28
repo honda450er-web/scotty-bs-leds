@@ -387,7 +387,7 @@
       : `Hi Scotty, I made a sign idea${place} on your website: ${words}. Can I get a quote?`;
     const full = state.logo || state.photo ? msg : `${msg}\n\nSee it here: ${link()}`;
     $('send').href = MOBILE ? `sms:${PHONE}?&body=${encodeURIComponent(full)}` : `mailto:scottybleds@gmail.com?subject=${encodeURIComponent('Sign idea' + (name ? ': ' + name : ''))}&body=${encodeURIComponent(full.replace(/\n/g, '\r\n'))}`;
-    if (touched && MOBILE) $('bartext').href = $('send').href;
+    if (touched && MOBILE) { $('bartext').href = $('send').href; $('bartext').dataset.own = 1; }
     $('copy').hidden = !!(state.logo || state.photo); $('more').href = link();
     // The drawn buildings and the name in lights around the site wear the same color
     const glow = COLORS[state.color2 < 0 ? state.color : state.color2][1]; document.documentElement.style.setProperty('--lc', glow);
