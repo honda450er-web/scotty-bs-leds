@@ -98,7 +98,7 @@
       const l = levels[i], c = make(l.width, l.height), g = c.getContext('2d');
       g.imageSmoothingQuality = 'high';
       if (acc) g.drawImage(acc, 0, 0, c.width, c.height);
-      g.globalCompositeOperation = 'lighter'; g.globalAlpha = weights[i]; g.drawImage(l, 0, 0);
+      g.globalCompositeOperation = 'lighter'; for (let a = weights[i]; a > 0; a--) { g.globalAlpha = Math.min(1, a); g.drawImage(l, 0, 0); }
       acc = c;
     }
     return acc;
@@ -165,8 +165,8 @@
       each(g, (t, x, y) => g.fillText(t, x, y));
       if (a > 0) { g.lineWidth = a * 2; each(g, (t, x, y) => g.strokeText(t, x, y)); }
     });
-    const lit = logo ? (state.style === 'face' ? lettersLit() : stamp(state.style === 'outline' ? logo.led('line') : traced ? logo.ring(gap / fit, (gap + tube) / fit) : logo.ring(0, em * .075 / fit), tint))
-      : traced ? ring(0, tube, color) : state.style === 'halo' ? ring(0, em * .075, color)
+    const lit = logo ? (state.style === 'face' ? lettersLit() : stamp(state.style === 'outline' ? logo.led('line') : traced ? logo.ring(gap / fit, (gap + tube) / fit) : logo.ring(0, em * .045 / fit), tint))
+      : traced ? ring(0, tube, color) : state.style === 'halo' ? ring(0, em * .045, color)
       : layer(g => { g.fillStyle = color; each(g, (t, x, y) => g.fillText(t, x, y)); });
 
     // Everything that gives off light
@@ -175,7 +175,7 @@
     e.globalAlpha = power; e.drawImage(lit, 0, 0, W, H);
     if (second === color) extras(e);
     // Bigger scenes need wider light to fill the wall the same way
-    const wide = src => bloom(src, W > 800 ? [0, .06, .14, .32, .7, 1.6, 3, 4] : [0, .06, .16, .36, .7, 1.2, 1.7]);
+    const wide = src => bloom(src, W > 800 ? [0, .06, .14, .32, .7, 1, 1, 1] : [0, .06, .16, .36, .7, 1, 1]);
 
     // Light on the wall, then the wall's own surface multiplied in
     const light = make(W, H), l = light.getContext('2d');
@@ -193,7 +193,7 @@
       if (cap) { k.globalCompositeOperation = 'darken'; k.fillStyle = cap; k.fillRect(0, 0, W, H); }
       l.drawImage(c, 0, 0);
     };
-    cast(glow, logo && (state.style === 'face' || (brand && logo.colors > 1)) ? null : color, gain + boost);
+    cast(glow, logo && (state.style === 'face' || (brand && logo.colors > 1)) ? null : mix(color, '#000000', traced ? 0 : .3), gain + boost);
     if (second !== color && (roof_ || tag)) { const o = make(W, H); extras(o.getContext('2d')); cast(o, second, 2); }
 
     ctx.setTransform(S, 0, 0, S, 0, 0);
@@ -252,28 +252,48 @@
       add(near, logo && !panel ? .85 : .55);
     };
 
+    // Acrylic faces lit from inside: strongest along the middle of each stroke, a little deeper at the edge
+    const litFace = (src, middle = .55) => {
+      const inside = (r, white, spread, a) => {
+        const c = make(W * S, H * S), g = c.getContext('2d'), n = Math.max(1, Math.round(Math.log2(Math.max(2, em * S * spread))));
+        g.drawImage(src, 0, 0); g.globalCompositeOperation = 'destination-in';
+        for (let k = 0; k < 12; k++) g.drawImage(src, Math.cos(k * Math.PI / 6) * r * S, Math.sin(k * Math.PI / 6) * r * S);
+        g.globalCompositeOperation = 'source-atop'; g.globalAlpha = white; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        const o = make(W * S, H * S), q = o.getContext('2d');
+        q.drawImage(bloom(c, Array.from({ length: n + 2 }, (_, i) => i < n - 1 ? 0 : i === n ? .5 : .25)), 0, 0, o.width, o.height);
+        q.globalCompositeOperation = 'destination-in'; q.drawImage(src, 0, 0); put(o, a * power);
+      };
+      const deep = make(W * S, H * S), d = deep.getContext('2d'); d.drawImage(src, 0, 0); d.globalCompositeOperation = 'source-atop'; d.fillStyle = 'rgba(14,8,10,.3)'; d.fillRect(0, 0, deep.width, deep.height);
+      put(deep, power); inside(em * .018, 0, .022, 1); inside(em * .055, middle, .045, .85);
+    };
+    // Halo: light thrown back on the wall. Brightest where it leaves the letter, then it fades, with the wall's own surface in it
+    const halo = () => {
+      const px = em * S, fall = i => { const q = 2 ** i / px, x = (q / .085) ** 1.5; return q < .012 ? 0 : 1.05 * x / (1 + x) ** 2 * Math.max(1, q / .045); };
+      const c = make(W * S, H * S), g = c.getContext('2d'), levels = Math.ceil(Math.log2(px)) + 1;
+      g.drawImage(bloom(lit, Array.from({ length: levels }, (_, i) => fall(i))), 0, 0);
+      const core = make(W * S, H * S), k = core.getContext('2d'); k.drawImage(lit, 0, 0); k.globalCompositeOperation = 'source-in'; k.fillStyle = '#fff'; k.fillRect(0, 0, c.width, c.height);
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = .55; g.drawImage(bloom(core, Array.from({ length: levels }, (_, i) => 2 ** i / px < .05 ? fall(i) : 0)), 0, 0); g.globalAlpha = 1;
+      g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+      g.globalCompositeOperation = 'multiply'; g.drawImage(wall, 0, 0);
+      add(c, power); add(c, .6 * power); add(near, .08);
+    };
     if (traced) tracedSign();
     else if (logo) {
       if (state.style === 'face') {
         for (let d = em * .07; d > 0; d -= 1) put(stamp(logo.art, '#0c0a0b', d * .35, d));
-        put(lit); put(stamp(logo.art, '#2a2729'), .6 * (1 - power)); add(near, .5);
+        put(stamp(logo.art, '#4a4648')); litFace(lit, .12); add(near, .3);
       } else {
-        add(near, .12); put(bloom(lit, [.3, .5, .2]), .75 * power);
+        halo();
         put(stamp(logo.art, '#050405', em * .012, em * .03)); put(stamp(logo.art)); put(stamp(logo.art, '#0d0b0d'), .5);
       }
     } else if (state.style === 'face') {
-      ctx.fillStyle = 'rgba(0,0,0,.5)'; each(ctx, (t, x, y) => ctx.fillText(t, x + em * .05, y + em * .11));
+      put(bloom(layer(g => each(g, (t, x, y) => g.fillText(t, x + em * .04, y + em * .1))), [0, 0, .3, .4, .3]), .6);
       shade(em * .065, '#0c0a0b');
       ctx.strokeStyle = '#080708'; ctx.lineWidth = em * .035; each(ctx, (t, x, y) => ctx.strokeText(t, x, y));
       ctx.fillStyle = '#8d8785'; each(ctx, (t, x, y) => ctx.fillText(t, x, y));
-      const top = L.rows[0][2] - em * .8, f = ctx.createLinearGradient(0, top, 0, L.rows.at(-1)[2] + em * .1);
-      f.addColorStop(0, mix(color, '#1a1718', .16)); f.addColorStop(1, mix(color, '#1a1718', .34));
-      ctx.globalAlpha = power; ctx.fillStyle = f; each(ctx, (t, x, y) => ctx.fillText(t, x, y));
-      const rimmed = (w, col) => layer(g => { g.strokeStyle = g.fillStyle = col; g.lineWidth = w * 2; each(g, (t, x, y) => g.strokeText(t, x, y)); g.globalCompositeOperation = 'destination-in'; const m = layer(q => { q.fillStyle = '#000'; each(q, (t, x, y) => q.fillText(t, x, y)); }); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(m, 0, 0); });
-      ctx.drawImage(rimmed(em * .03, hot), 0, 0, W, H); ctx.globalAlpha = 1;
-      add(near, .22);
+      litFace(lit); add(near, .1);
     } else {
-      add(near, .12); ctx.globalAlpha = .75 * power; ctx.drawImage(bloom(lit, [.3, .5, .2]), 0, 0, W, H); ctx.globalAlpha = 1;
+      halo();
       shade(em * .035, '#050405');
       const f = ctx.createLinearGradient(0, L.rows[0][2] - em * .8, 0, L.rows.at(-1)[2]);
       f.addColorStop(0, '#39343a'); f.addColorStop(1, '#141214');
