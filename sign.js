@@ -23,12 +23,12 @@
   ];
   const WALLS = ['Dark wood', 'Brick', 'Light block', 'Metal'];
   // color2 is for the small line and the roofline; -1 means match the sign
-  const state = { tag: '', color2: -1, wall: 0, text: '', style: 'outline', color: 0, font: 0, roof: true, on: true, logo: null, photo: null, px: .5, py: .4, size: 1 };
+  const state = { tag: '', color2: -1, wall: 0, text: '', style: 'outline', color: 0, font: 0, roof: true, on: true, logo: null, brand: false, photo: null, px: .5, py: .4, size: 1 };
   let W = 0, H = 0, S = 1, wall = null, night = 1, box = null, power = 0, raf = 0;
 
   const make = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
   const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
-  const mix = (hex, to, t) => { const a = rgb(hex), b = rgb(to); return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t))})`; };
+  const mix = (hex, to, t) => { const a = rgb(hex), b = rgb(to); return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
 
   // Wall surface, before any light falls on it
   function buildWall() {
@@ -129,7 +129,8 @@
   let version = 0;
   function draw() {
     if (!W) return;
-    const color = COLORS[state.color][1], hot = HOT[state.color], traced = state.style === 'outline' || state.style === 'panel', second = state.color2 < 0 ? color : COLORS[state.color2][1], own = !!state.photo, logo = state.logo;
+    // With a logo, the LED can take the logo's own colours, shape by shape
+    const logo = state.logo, brand = !!logo && state.brand, color = brand ? logo.main : COLORS[state.color][1], hot = brand ? mix(color, '#ffffff', .62) : HOT[state.color], tint = brand ? '' : color, traced = state.style === 'outline' || state.style === 'panel', second = state.color2 < 0 ? color : COLORS[state.color2][1], own = !!state.photo;
     const roofY = own ? 0 : H * .12, groundY = own ? H : H * .87, roof_ = state.roof && !own;
     const cx = own ? state.px * W : W / 2, cy = own ? state.py * H : (roofY + 8 + groundY) / 2;
     const maxW = own ? W * .5 * state.size : W * (W < 600 ? .84 : .7), room = own ? H * .42 * state.size : (groundY - roofY) * (W < 600 ? .58 : .66);
@@ -148,24 +149,22 @@
     }
     const each = (g, fn) => { setFont(g, em); L.rows.forEach(r => fn(r[0], r[1], r[2])); };
     const layer = fn => { const c = make(W * S, H * S), g = c.getContext('2d'); g.scale(S, S); fn(g); return c; };
-    const gap = em * .05, tints = {};
-    // The logo's silhouette in one colour, grown outward by r
-    const grow = (g, r, col) => {
-      if (!tints[col]) { const c = tints[col] = make(box[2] * S, box[3] * S), q = c.getContext('2d'); q.drawImage(traced ? state.solid : logo, 0, 0, c.width, c.height); q.globalCompositeOperation = 'source-in'; q.fillStyle = col; q.fillRect(0, 0, c.width, c.height); }
-      if (r <= 0) { g.drawImage(tints[col], ...box); return; }
-      const steps = Math.max(12, Math.min(72, Math.round(r * 3)));
-      for (let i = 0; i < steps; i++) { const a = i / steps * Math.PI * 2; g.drawImage(tints[col], box[0] + Math.cos(a) * r, box[1] + Math.sin(a) * r, box[2], box[3]); }
-      g.drawImage(tints[col], ...box);
-    };
+    const gap = em * .05, fit = logo ? box[2] / logo.width : 1;
+    // One layer of the logo, in its own colours or tinted
+    const stamp = (c, col, x = 0, y = 0) => layer(g => {
+      g.imageSmoothingQuality = 'high'; g.drawImage(c, box[0] - logo.pad * fit + x, box[1] - logo.pad * fit + y, c.width * fit, c.height * fit);
+      if (col) { g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, W, H); }
+    });
+    const lettersLit = () => { const c = stamp(logo.face(!!tint)); if (tint) { const g = c.getContext('2d'); g.globalCompositeOperation = 'multiply'; g.fillStyle = tint; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'destination-in'; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(stamp(logo.face(true)), 0, 0); } return c; };
     // A ring around the letters: from distance a to distance b outside the edge
     const ring = (a, b, col) => layer(g => {
-      if (logo) { grow(g, b, col); g.globalCompositeOperation = 'destination-out'; grow(g, a, '#000000'); return; }
       g.strokeStyle = g.fillStyle = col; g.lineWidth = b * 2; each(g, (t, x, y) => g.strokeText(t, x, y));
       g.globalCompositeOperation = 'destination-out';
       each(g, (t, x, y) => g.fillText(t, x, y));
       if (a > 0) { g.lineWidth = a * 2; each(g, (t, x, y) => g.strokeText(t, x, y)); }
     });
-    const lit = logo && state.style === 'face' ? layer(g => { g.imageSmoothingQuality = 'high'; g.drawImage(logo, ...box); }) : logo && traced ? ring(gap, gap + tube, color) : traced ? ring(0, tube, color) : state.style === 'halo' ? ring(0, em * .075, color)
+    const lit = logo ? (state.style === 'face' ? lettersLit() : stamp(state.style === 'outline' ? logo.led('line') : traced ? logo.ring(gap / fit, (gap + tube) / fit) : logo.ring(0, em * .075 / fit), tint))
+      : traced ? ring(0, tube, color) : state.style === 'halo' ? ring(0, em * .075, color)
       : layer(g => { g.fillStyle = color; each(g, (t, x, y) => g.fillText(t, x, y)); });
 
     // Everything that gives off light
@@ -192,7 +191,7 @@
       if (cap) { k.globalCompositeOperation = 'darken'; k.fillStyle = cap; k.fillRect(0, 0, W, H); }
       l.drawImage(c, 0, 0);
     };
-    cast(glow, logo && state.style === 'face' ? null : color, gain + boost);
+    cast(glow, logo && (state.style === 'face' || (brand && logo.colors > 1)) ? null : color, gain + boost);
     if (second !== color && (roof_ || tag)) { const o = make(W, H); extras(o.getContext('2d')); cast(o, second, 2); }
 
     ctx.setTransform(S, 0, 0, S, 0, 0);
@@ -224,41 +223,41 @@
 
     // Built the way Scotty builds them: one panel cut to the outline, a thin LED line on the edge of the letters,
     // and colour that bleeds across the panel and fades toward the middle of each letter
+    const put = (c, a = 1) => { ctx.globalAlpha = a; ctx.drawImage(c, 0, 0, W, H); ctx.globalAlpha = 1; };
+    const skin = (body, weights, a) => { const c = make(W * S, H * S), g = c.getContext('2d'); g.drawImage(bloom(lit, weights), 0, 0, c.width, c.height); g.globalCompositeOperation = 'destination-in'; g.drawImage(body, 0, 0); add(c, a); };
     const tracedSign = () => {
-      const put = (c, a = 1) => { ctx.globalAlpha = a; ctx.drawImage(c, 0, 0, W, H); ctx.globalAlpha = 1; };
-      const out = (logo ? gap + tube : 0) + edge, inner = logo ? gap : 0;
-      const plate = (r, col, dx = 0, dy = 0) => layer(g => {
-        g.translate(dx, dy);
-        if (logo) { grow(g, r, col); return; }
-        g.strokeStyle = g.fillStyle = col; g.lineWidth = r * 2; each(g, (t, x, y) => { g.strokeText(t, x, y); g.fillText(t, x, y); });
+      const panel = state.style === 'panel', out = logo ? edge * 1.15 + (panel ? gap + tube : 0) : edge;
+      const plate = (r, col, dx = 0, dy = 0) => logo ? stamp(logo.plate(r / fit), col, dx, dy) : layer(g => {
+        g.translate(dx, dy); g.strokeStyle = g.fillStyle = col; g.lineWidth = r * 2; each(g, (t, x, y) => { g.strokeText(t, x, y); g.fillText(t, x, y); });
       });
-      const letters = col => layer(g => { if (logo) { grow(g, 0, col); return; } g.fillStyle = col; each(g, (t, x, y) => g.fillText(t, x, y)); });
       put(bloom(plate(out, '#000000', em * .03, em * .06), [0, .3, .5, .3]), .8);
-      put(plate(out, '#1b1819', em * .012, em * .028)); put(plate(out, mix(color, '#141213', .45), em * .012, em * .028), power);
-      const body = plate(out, '#0b090a'), panel = state.style === 'panel'; put(body);
+      const mixed = brand && logo.colors > 1 && !panel;
+      put(plate(out, '#1b1819', em * .012, em * .028)); put(plate(out, mix(color, '#141213', mixed ? .72 : .45), em * .012, em * .028), power);
+      const body = plate(out, '#0b090a'); put(body);
       if (panel) { put(plate(out, '#8b8786')); put(plate(out, mix(color, '#2a2729', .3)), power); }
-      const skin = (src, weights, a) => { const c = make(W * S, H * S), g = c.getContext('2d'); g.drawImage(bloom(src, weights), 0, 0, c.width, c.height); g.globalCompositeOperation = 'destination-in'; g.drawImage(body, 0, 0); add(c, a); };
-      const px = [0, .1, .22, .4, .6, .55, .3];
-      skin(lit, px, (panel ? .5 : 1) * power); if (!panel) skin(lit, px, .5 * power);
-      if (panel) { put(letters('#0d0b0d')); add(near, .1); }
-      if (logo) { ctx.globalAlpha = .5 + .5 * power; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(logo, ...box); ctx.globalAlpha = 1; }
-      const rim = Math.max(1, em * .009); put(ring(out - rim, out, color), .12 + .5 * power);
-      put(ring(inner, inner + tube, '#77716f')); put(lit, power); put(ring(inner + tube * .12, inner + tube * .88, hot), power);
-      add(near, .55);
+      const px = logo && !panel ? [0, .06, .12, .2, .26, .2] : [0, .1, .22, .4, .6, .55, .3], rim = Math.max(1, em * .009);
+      skin(body, px, (panel ? .5 : 1) * power); if (!panel && !logo) skin(body, px, .5 * power);
+      if (logo) {
+        if (panel) { put(stamp(logo.art), .5 + .5 * power); add(near, .1); }
+        put(stamp(logo.rim(out / fit, rim / fit), mixed ? '#6b6664' : color), .12 + (mixed ? .3 : .5) * power);
+        if (panel) { put(stamp(logo.ring(gap / fit, (gap + tube) / fit), '#77716f')); put(lit, power); put(stamp(logo.ring((gap + tube * .12) / fit, (gap + tube * .88) / fit), hot), power); }
+        else { put(stamp(logo.led('line'), '#77716f')); put(lit, power); put(stamp(logo.led('core'), tint && hot), power); }
+      } else {
+        if (panel) { put(layer(g => { g.fillStyle = '#0d0b0d'; each(g, (t, x, y) => g.fillText(t, x, y)); })); add(near, .1); }
+        put(ring(out - rim, out, color), .12 + .5 * power);
+        put(ring(0, tube, '#77716f')); put(lit, power); put(ring(tube * .12, tube * .88, hot), power);
+      }
+      add(near, logo && !panel ? .85 : .55);
     };
 
     if (traced) tracedSign();
     else if (logo) {
-      const art = a => { ctx.globalAlpha = a; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(logo, ...box); ctx.globalAlpha = 1; };
-      const put = c => ctx.drawImage(c, 0, 0, W, H);
       if (state.style === 'face') {
-        for (let d = em * .07; d > 0; d -= 1) put(layer(g => { g.translate(d * .35, d); grow(g, 1.5, '#0c0a0b'); }));
-        art(1); ctx.globalAlpha = .55 * (1 - power); put(layer(g => grow(g, 0, '#2a2729'))); ctx.globalAlpha = 1;
-        add(near, .5);
+        for (let d = em * .07; d > 0; d -= 1) put(stamp(logo.art, '#0c0a0b', d * .35, d));
+        put(lit); put(stamp(logo.art, '#2a2729'), .6 * (1 - power)); add(near, .5);
       } else {
-        add(near, .12); ctx.globalAlpha = .75 * power; put(bloom(lit, [.3, .5, .2])); ctx.globalAlpha = 1;
-        put(layer(g => { g.translate(em * .012, em * .03); grow(g, 1, '#050405'); })); art(1);
-        ctx.globalAlpha = .28; put(layer(g => grow(g, 0, '#0d0b0d'))); ctx.globalAlpha = 1;
+        add(near, .12); put(bloom(lit, [.3, .5, .2]), .75 * power);
+        put(stamp(logo.art, '#050405', em * .012, em * .03)); put(stamp(logo.art)); put(stamp(logo.art, '#0d0b0d'), .5);
       }
     } else if (state.style === 'face') {
       ctx.fillStyle = 'rgba(0,0,0,.5)'; each(ctx, (t, x, y) => ctx.fillText(t, x + em * .05, y + em * .11));
@@ -335,7 +334,7 @@
     if (!q.has('sign') && !q.has('style')) return false;
     const num = (k, list) => Math.max(0, Math.min(list.length - 1, parseInt(q.get(k)) || 0));
     const s = Math.max(0, STYLES.findIndex(x => x[0] === q.get('style')));
-    Object.assign(state, { text: (q.get('sign') || '').slice(0, 28), style: STYLES[s][0], color: num('color', COLORS), font: num('font', FONTS), roof: q.get('roof') !== '0', tag: (q.get('line') || '').slice(0, 30), color2: q.has('color2') ? Math.max(-1, Math.min(COLORS.length - 1, parseInt(q.get('color2')) || 0)) : -1, wall: num('wall', WALLS), logo: null, photo: null });
+    Object.assign(state, { text: (q.get('sign') || '').slice(0, 28), style: STYLES[s][0], color: num('color', COLORS), font: num('font', FONTS), roof: q.get('roof') !== '0', tag: (q.get('line') || '').slice(0, 30), color2: q.has('color2') ? Math.max(-1, Math.min(COLORS.length - 1, parseInt(q.get('color2')) || 0)) : -1, wall: num('wall', WALLS), logo: null, brand: false, photo: null });
     $('name').value = state.text; $('roof').checked = state.roof;
     showState();
     return true;
@@ -344,7 +343,7 @@
   function showState() {
     const s = STYLES.findIndex(x => x[0] === state.style);
     $('tag').value = state.tag; $(`colors2-${state.color2 + 1}`).checked = $(`walls-${state.wall}`).checked = true;
-    $(`styles-${s}`).checked = $(`colors-${state.color}`).checked = $(`fonts-${state.font}`).checked = true;
+    $(`styles-${s}`).checked = $(state.brand ? 'colors-own' : `colors-${state.color}`).checked = $(`fonts-${state.font}`).checked = true;
   }
 
   function update() {
@@ -353,7 +352,7 @@
     const style = STYLES.find(s => s[0] === state.style)[1].replace(/^[LH](?=[a-z])/, c => c.toLowerCase());
     const extra = `${state.tag.trim() ? `, with "${state.tag.trim()}" underneath` : ''}${state.color2 >= 0 && (state.tag.trim() || (state.roof && !state.photo)) ? `, roofline and small line in ${COLORS[state.color2][0].toLowerCase()}` : ''}`;
     const place = state.photo ? ' on a photo of my building' : '';
-    const msg = state.logo ? `Hi Scotty, I turned my logo into a sign${place} on your website: ${style}${state.style === 'face' ? '' : ` in ${color}`}${extra}. I'll send the picture next. Can I get a quote?`
+    const msg = state.logo ? `Hi Scotty, I turned my logo into a sign${place} on your website: ${style} in ${state.brand ? 'my logo\'s colors' : color}${extra}. I'll send the picture next. Can I get a quote?`
       : `Hi Scotty, I made a sign idea${place} on your website: ${name ? `"${name}", ` : ''}${style} in ${color}, ${FONTS[state.font][0].toLowerCase()} lettering${state.roof && !state.photo ? ', roofline lighting' : ''}${extra}. Can I get a quote?`;
     const full = state.logo || state.photo ? msg : `${msg}\n\nSee it here: ${link()}`;
     $('send').href = MOBILE ? `sms:${PHONE}?&body=${encodeURIComponent(full)}` : `mailto:scottybleds@gmail.com?subject=${encodeURIComponent('Sign idea' + (name ? ': ' + name : ''))}&body=${encodeURIComponent(full.replace(/\n/g, '\r\n'))}`;
@@ -369,6 +368,8 @@
   radios('styles', STYLES, x => `<span>${x[1]}</span>`);
   radios('fonts', FONTS, x => `<span>${x[0]}</span>`);
   radios('colors', COLORS, x => `<span class="dot" style="--c:${x[1]}" title="${x[0]}"><i>${x[0]}</i></span>`);
+  // Only offered once there is a logo
+  $('colors').insertAdjacentHTML('afterbegin', '<label id="brand" hidden><input type="radio" name="colors" id="colors-own" value="own"><span class="match">My logo\'s colors</span></label>');
   radios('walls', WALLS, x => `<span>${x}</span>`);
   radios('colors2', [['Match', '']].concat(COLORS), x => x[1] ? `<span class="dot" style="--c:${x[1]}" title="${x[0]}"><i>${x[0]}</i></span>` : '<span class="match">Match</span>');
   $('walls').onchange = e => { state.wall = +e.target.value; buildWall(); update(); };
@@ -380,12 +381,12 @@
     const looks = [[0, 7, 4, 1, 0], [1, 3, 1, 0, 0], [3, 2, -1, 3, 2], [0, 4, 7, 2, 3], [2, 0, 3, 3, 0], [3, 4, 3, 1, 1], [0, 6, 2, 0, 3], [1, 2, 0, 1, 1], [3, 5, 4, 0, 2], [0, 0, 2, 0, 0], [2, 3, 5, 0, 1]];
     let i; do i = Math.random() * looks.length | 0; while (i === last); last = i;
     const [s, color, color2, font, wallNo] = looks[i];
-    Object.assign(state, { style: STYLES[s][0], color, color2, font, wall: wallNo, roof: !state.photo || state.roof, on: true });
+    Object.assign(state, { style: STYLES[s][0], color, brand: !!state.logo && Math.random() < .5, color2, font, wall: wallNo, roof: !state.photo || state.roof, on: true });
     $('roof').checked = state.roof; $('power').setAttribute('aria-pressed', true); touched = true;
     showState(); await loadFont(); buildWall(); power = 0; update(); animatePower();
   };
   $('styles').onchange = e => { state.style = STYLES[e.target.value][0]; update(); };
-  $('colors').onchange = e => { state.color = +e.target.value; update(); };
+  $('colors').onchange = e => { state.brand = e.target.value === 'own'; if (!state.brand) state.color = +e.target.value; update(); };
   $('fonts').onchange = async e => { state.font = +e.target.value; await loadFont(); update(); };
   $('name').oninput = e => { state.text = e.target.value; update(); };
   $('roof').onchange = e => { state.roof = e.target.checked; update(); };
@@ -407,48 +408,272 @@
   }, 'image/png');
 
   // Pictures stay on the visitor's device: they are only drawn on this page
-  async function readImage(file, max) {
+  async function openImage(file) {
     const url = URL.createObjectURL(file), img = new Image();
     try { img.src = url; await img.decode(); } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
-    const w = img.naturalWidth || 600, h = img.naturalHeight || 600, k = Math.min(1, max / Math.max(w, h)), c = make(w * k, h * k);
+    return img;
+  }
+  async function readImage(file, max) {
+    const img = await openImage(file), w = img.naturalWidth || 600, h = img.naturalHeight || 600, k = Math.min(1, max / Math.max(w, h)), c = make(w * k, h * k);
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c;
   }
-  // Drop a flat background (from the edges in), trim, and light up all-dark logos in white
-  function cutOut(c) {
-    const g = c.getContext('2d'), im = g.getImageData(0, 0, c.width, c.height), d = im.data, w = c.width, h = c.height;
-    const far = (i, j) => Math.abs(d[i] - d[j]) + Math.abs(d[i + 1] - d[j + 1]) + Math.abs(d[i + 2] - d[j + 2]);
-    const corners = [0, w - 1, (h - 1) * w, h * w - 1].map(i => i * 4);
-    if (corners.every(i => d[i + 3] > 250 && far(i, 0) < 60)) {
-      const ref = [d[0], d[1], d[2]], seen = new Uint8Array(w * h), q = [];
-      const near = p => Math.abs(d[p * 4] - ref[0]) + Math.abs(d[p * 4 + 1] - ref[1]) + Math.abs(d[p * 4 + 2] - ref[2]) < 90;
-      const visit = p => { if (!seen[p] && near(p)) { seen[p] = 1; q.push(p); } };
-      for (let x = 0; x < w; x++) { visit(x); visit((h - 1) * w + x); }
-      for (let y = 0; y < h; y++) { visit(y * w); visit(y * w + w - 1); }
-      while (q.length) { const p = q.pop(), x = p % w; if (x) visit(p - 1); if (x < w - 1) visit(p + 1); if (p >= w) visit(p - w); if (p < w * (h - 1)) visit(p + w); }
-      for (let p = 0; p < w * h; p++) if (seen[p]) d[p * 4 + 3] = 0;
-    }
-    let sum = 0, n = 0, x0 = w, x1 = 0, y0 = h, y1 = 0;
-    for (let p = 0; p < w * h; p++) if (d[p * 4 + 3] > 40) {
-      const x = p % w, y = (p / w) | 0; n++; sum += Math.max(d[p * 4], d[p * 4 + 1], d[p * 4 + 2]);
-      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-    }
-    if (!n) return null;
-    if (sum / n < 80) for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = 245;
-    g.putImageData(im, 0, 0);
-    const o = make(x1 - x0 + 1, y1 - y0 + 1); o.getContext('2d').drawImage(c, -x0, -y0); return o;
+  async function readLogo(file) {
+    say('Lighting your logo\u2026'); await new Promise(r => setTimeout(r, 40));
+    const img = await openImage(file), logo = studyLogo(img, img.naturalWidth || 600, img.naturalHeight || 600);
+    if (!logo) throw 0;
+    state.logo = logo; state.brand = true;
   }
-  // The logo's outside shape with inner gaps filled, so the LED runs around it instead of through it
-  function outside(c) {
-    const o = make(c.width + 2, c.height + 2), g = o.getContext('2d'), w = o.width, h = o.height; g.drawImage(c, 1, 1);
-    const im = g.getImageData(0, 0, w, h), d = im.data, seen = new Uint8Array(w * h), q = [0]; seen[0] = 1;
-    const visit = p => { if (!seen[p] && d[p * 4 + 3] < 90) { seen[p] = 1; q.push(p); } };
-    while (q.length) { const p = q.pop(), x = p % w; if (x) visit(p - 1); if (x < w - 1) visit(p + 1); if (p >= w) visit(p - w); if (p < w * (h - 1)) visit(p + w); }
-    for (let p = 0; p < w * h; p++) if (!seen[p]) d[p * 4 + 3] = 255;
-    g.putImageData(im, 0, 0);
-    const out = make(c.width, c.height); out.getContext('2d').drawImage(o, -1, -1); return out;
+
+  // ---------- Logos ----------
+  // Scotty turns a logo into a sign by running LED around every shape in it, in that shape's own colour.
+  // So: find the flat shapes, measure how far each pixel sits from an edge, and light a thin band along the edges.
+
+  // Distance from every pixel to the nearest marked one, plus which one that was
+  function distances(mark, w, h) {
+    const n = w * h, up = new Int32Array(n), dist = new Float32Array(n), near = new Int32Array(n), none = 1e6;
+    for (let x = 0; x < w; x++) {
+      let last = -none;
+      for (let y = 0, p = x; y < h; y++, p += w) { if (mark[p]) last = y; up[p] = last; }
+      last = none;
+      for (let y = h - 1, p = x + (h - 1) * w; y >= 0; y--, p -= w) { if (mark[p]) last = y; if (last - y < y - up[p]) up[p] = last; }
+    }
+    const v = new Int32Array(w), z = new Float64Array(w + 1), f = new Float64Array(w);
+    for (let y = 0, row = 0; y < h; y++, row += w) {
+      let k = -1;
+      for (let q = 0; q < w; q++) {
+        const d = up[row + q] - y; if (d > none / 2 || d < -none / 2) continue;
+        f[q] = d * d; let s = -Infinity;
+        while (k >= 0) { s = (f[q] + q * q - f[v[k]] - v[k] * v[k]) / (2 * (q - v[k])); if (s <= z[k]) { k--; s = -Infinity; } else break; }
+        v[++k] = q; z[k] = s; z[k + 1] = Infinity;
+      }
+      if (k < 0) { dist.fill(none, row, row + w); continue; }
+      for (let q = 0, j = 0; q < w; q++) { while (z[j + 1] < q) j++; const c = v[j]; dist[row + q] = Math.sqrt((q - c) * (q - c) + f[c]); near[row + q] = up[row + c] * w + c; }
+    }
+    return { dist, near };
   }
+
+  // The LED colour nearest to a colour in the artwork. Black, grey and white all become white light.
+  function ledColor([r, g, b]) {
+    const hi = Math.max(r, g, b), lo = Math.min(r, g, b), c = hi - lo;
+    if (hi < 62 || c < 34 || c / hi < .2) return [238, 243, 255];
+    let hue = 60 * (hi === r ? ((g - b) / c + 6) % 6 : hi === g ? (b - r) / c + 2 : (r - g) / c + 4);
+    hue += .7 * ([2, 22, 46, 122, 188, 226, 276, 330, 362].reduce((a, v) => Math.abs(v - hue) < Math.abs(a - hue) ? v : a) - hue);
+    const floor = .04 + lo / hi * .22;
+    return [5, 3, 1].map(n => { const k = (n + hue / 60) % 6; return Math.round(255 * (floor + (1 - floor) * (1 - Math.max(0, Math.min(k, 4 - k, 1))))); });
+  }
+
+  function studyLogo(img, natW, natH) {
+    const off = (d, i, c) => Math.abs(d[i] - c[0]) + Math.abs(d[i + 1] - c[1]) + Math.abs(d[i + 2] - c[2]), apart = (a, b) => off(a, 0, b), clamp = v => v < 0 ? 0 : v > 1 ? 1 : v;
+    // First look, small: is there a flat background, and where does the artwork sit?
+    const k0 = Math.min(1, 360 / Math.max(natW, natH)), a = make(natW * k0, natH * k0), ag = a.getContext('2d', { willReadFrequently: true });
+    ag.imageSmoothingQuality = 'high'; ag.drawImage(img, 0, 0, a.width, a.height);
+    const aw = a.width, ah = a.height, ad = ag.getImageData(0, 0, aw, ah).data;
+    // Sampled a little way in, because exported files often have a soft outer edge
+    const corners = [[2, 2], [aw - 3, 2], [2, ah - 3], [aw - 3, ah - 3]].map(([x, y]) => (Math.max(0, y) * aw + Math.max(0, x)) * 4), back = [...ad.slice(corners[0], corners[0] + 3)], flat = corners.every(i => ad[i + 3] > 250 && off(ad, i, back) < 60);
+    const TOL = 66, dark = back[0] + back[1] + back[2] < 190;
+    let x0 = aw, x1 = -1, y0 = ah, y1 = -1;
+    for (let p = 0, i = 0; p < aw * ah; p++, i += 4) if (ad[i + 3] > 40 && !(flat && off(ad, i, back) < TOL)) { const x = p % aw, y = p / aw | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 - x0 < 3 || y1 - y0 < 3) return null;
+
+    // Second look, large: only the artwork, scaled so thin lines come out smooth
+    const m = 2 / k0, sx = Math.max(0, x0 / k0 - m), sy = Math.max(0, y0 / k0 - m), sw = Math.min(natW, (x1 + 1) / k0 + m) - sx, sh = Math.min(natH, (y1 + 1) / k0 + m) - sy;
+    const k = Math.min((MOBILE ? 820 : 1100) / Math.max(sw, sh), Math.sqrt((MOBILE ? 46e4 : 9e5) / (sw * sh))), iw = Math.round(sw * k), ih = Math.round(sh * k), pad = Math.round(Math.max(26, Math.min(ih, iw * .7) * .17)), w = iw + pad * 2, h = ih + pad * 2, n = w * h;
+    const c = make(w, h), g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high';
+    g.drawImage(img, sx, sy, sw, sh, pad, pad, iw, ih);
+    const im = g.getImageData(0, 0, w, h), d = im.data, stack = new Int32Array(n), soft = Math.max(1, k), reach = Math.ceil(soft * 1.3) + 2;
+    const clear = new Uint8Array(n); for (let p = 0; p < n; p++) if (d[p * 4 + 3] < (flat ? 250 : 128)) clear[p] = 1;
+    if (flat) {
+      // Background, worked in from the outside. On a dark background, the same colour shut inside a letter is background too.
+      let top = 0; const visit = p => { if (!clear[p] && off(d, p * 4, back) < TOL) { clear[p] = 1; stack[top++] = p; } };
+      for (let x = pad; x < pad + iw; x++) { visit(pad * w + x); visit((pad + ih - 1) * w + x); }
+      for (let y = pad; y < pad + ih; y++) { visit(y * w + pad); visit(y * w + pad + iw - 1); }
+      while (top) { const p = stack[--top]; visit(p - 1); visit(p + 1); visit(p - w); visit(p + w); }
+      if (dark) for (let p = 0; p < n; p++) if (!clear[p] && off(d, p * 4, back) < TOL) clear[p] = 1;
+    }
+
+    // The handful of colours the logo is made of, taken from its flat areas
+    const bins = new Map(), pal = flat && !dark ? [back] : [];
+    for (let y = pad + 1; y < pad + ih - 2; y += 2) for (let x = pad + 1; x < pad + iw - 2; x += 2) {
+      const p = y * w + x, i = p * 4; if (clear[p] || clear[p + 2] || clear[p + 2 * w]) continue;
+      if (off(d, i, [d[i + 8], d[i + 9], d[i + 10]]) > 26 || off(d, i, [d[i + 8 * w], d[i + 8 * w + 1], d[i + 8 * w + 2]]) > 26) continue;
+      const key = (d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | d[i + 2] >> 4, b = bins.get(key) || [0, 0, 0, 0]; b[0]++; b[1] += d[i]; b[2] += d[i + 1]; b[3] += d[i + 2]; bins.set(key, b);
+    }
+    const ranked = [...bins.values()].sort((p, q) => q[0] - p[0]), all = ranked.reduce((s, b) => s + b[0], 0);
+    for (const b of ranked) { if (pal.length > 8 || b[0] < all * .004) break; const q = [b[1] / b[0], b[2] / b[0], b[3] / b[0]]; if (pal.every(o => apart(o, q) > 84)) pal.push(q); }
+    if (pal.length < (flat && !dark ? 2 : 1)) { const s = [0, 0, 0]; let t = 0; for (let p = 0; p < n; p += 3) if (!clear[p]) { t++; for (let j = 0; j < 3; j++) s[j] += d[p * 4 + j]; } pal.push(s.map(v => v / (t || 1))); }
+
+    // Give each pixel its nearest colour, then settle the soft edges: a blend of two neighbours belongs to the closer one
+    const raw = new Int16Array(n).fill(-1);
+    for (let p = 0, i = 0; p < n; p++, i += 4) if (!clear[p]) { let best = 1e9; for (let j = 0; j < pal.length; j++) { const o = off(d, i, pal[j]); if (o < best) { best = o; raw[p] = j; } } }
+    const lab = raw.slice(), tone = l => l < 0 ? back : pal[l];
+    let miss = 0;
+    const blend = (i, A, B, d = im.data) => { let vv = 0, cv = 0; for (let j = 0; j < 3; j++) { const v = B[j] - A[j]; vv += v * v; cv += v * (d[i + j] - A[j]); } const t = clamp(cv / (vv || 1)); miss = 0; for (let j = 0; j < 3; j++) miss += Math.abs(d[i + j] - A[j] - t * (B[j] - A[j])); return t; };
+    for (let y = reach; y < h - reach; y++) for (let x = reach, p = y * w + reach; x < w - reach; x++, p++) {
+      const l = raw[p]; if (l < 0 || (raw[p - reach] === l && raw[p + reach] === l && raw[p - reach * w] === l && raw[p + reach * w] === l)) continue;
+      let best = 60, to = l;
+      for (const s of [1, w, w + 1, w - 1]) {
+        const A = raw[p - reach * s], B = raw[p + reach * s]; if (!flat && (A < 0 || B < 0)) continue;
+        if (A !== B) { const t = blend(p * 4, tone(A), tone(B)), cost = A !== l && B !== l ? miss / 2 : miss; if (cost < best) { best = cost; to = t < .5 ? A : B; } }
+        // A thin line or slit: which colour, seen against its surroundings, explains this pixel?
+        else if (A !== l) for (let j = flat && dark ? -1 : 0; j < pal.length; j++) if (j !== A) { const t = blend(p * 4, tone(A), tone(j)), cost = miss + (1 - t) * 24; if (cost < best) { best = cost; to = t < .45 ? A : j; } }
+      }
+      lab[p] = to;
+    }
+
+    // Join pixels into shapes
+    const id = new Int32Array(n).fill(-1), shapes = [];
+    for (let s = 0; s < n; s++) if (lab[s] >= 0 && id[s] < 0) {
+      const l = lab[s], me = shapes.length, o = { lab: l, area: 0, x0: w, x1: 0, y0: h, y1: 0, sum: [0, 0, 0] }; let top = 0; stack[top++] = s; id[s] = me;
+      while (top) {
+        const p = stack[--top], x = p % w, y = p / w | 0; o.area++; o.sum[0] += d[p * 4]; o.sum[1] += d[p * 4 + 1]; o.sum[2] += d[p * 4 + 2];
+        if (x < o.x0) o.x0 = x; if (x > o.x1) o.x1 = x; if (y < o.y0) o.y0 = y; if (y > o.y1) o.y1 = y;
+        if (lab[p - 1] === l && id[p - 1] < 0) { id[p - 1] = me; stack[top++] = p - 1; } if (lab[p + 1] === l && id[p + 1] < 0) { id[p + 1] = me; stack[top++] = p + 1; }
+        if (lab[p - w] === l && id[p - w] < 0) { id[p - w] = me; stack[top++] = p - w; } if (lab[p + w] === l && id[p + w] < 0) { id[p + w] = me; stack[top++] = p + w; }
+      }
+      shapes.push(o);
+    }
+    const root = shapes.map((_, i) => i), find = i => { while (root[i] !== i) i = root[i] = root[root[i]]; return i; }, kin = pal.map((_, i) => i);
+    // Two touching shapes with no real edge between them are one shape with a gradient
+    const touch = new Map();
+    for (let y = reach; y < h - reach - 1; y++) for (let x = reach, p = y * w + reach; x < w - reach - 1; x++, p++) for (const s of [1, w]) {
+      const A = id[p], B = id[p + s]; if (A < 0 || B < 0 || A === B) continue;
+      const i = p - reach * s, j = p + reach * s, key = A < B ? A * 65536 + B : B * 65536 + A, t = touch.get(key) || [0, 0];
+      const inside = id[i] === A && id[j] === B, e = (inside ? i : p) * 4, f = (inside ? j : p + s) * 4;
+      if (off(d, e, [d[f], d[f + 1], d[f + 2]]) * (inside ? 1 : 2 * reach) < 46) t[0]++; t[1]++; touch.set(key, t);
+    }
+    const mass = pal.map((_, l) => shapes.reduce((s, o) => s + (o.lab === l ? o.area : 0), 0)), joined = {};
+    for (const [key, t] of touch) if (t[0] > t[1] * .45) {
+      const A = find(Math.floor(key / 65536)), B = find(key % 65536); if (A === B) continue;
+      const [P, Q] = shapes[A].area > shapes[B].area ? [A, B] : [B, A], o = shapes[P], q = shapes[Q]; root[Q] = P; o.blended = true; if (o.lab !== q.lab) { const j = [o.lab, q.lab].sort().join(); joined[j] = (joined[j] || 0) + q.area; } o.area += q.area; o.sum = o.sum.map((v, j) => v + q.sum[j]);
+      o.x0 = Math.min(o.x0, q.x0); o.x1 = Math.max(o.x1, q.x1); o.y0 = Math.min(o.y0, q.y0); o.y1 = Math.max(o.y1, q.y1);
+    }
+    // Only when most of a colour runs into another are the two really one
+    for (const key in joined) { const [A, B] = key.split(',').map(Number); if (joined[key] > .4 * Math.min(mass[A], mass[B]) && kin[A] !== kin[B]) { const from = kin[B]; kin.forEach((v, j) => { if (v === from) kin[j] = kin[A]; }); } }
+    const speck = Math.max(10, iw * ih * .00004);
+    for (let p = 0; p < n; p++) if (id[p] >= 0) id[p] = find(id[p]);
+    for (let p = 1; p < n; p++) if (id[p] >= 0 && shapes[id[p]].area < speck) id[p] = id[p - 1]; // dust takes on whatever is beside it
+    let count = 0; shapes.forEach((o, i) => { o.on = root[i] === i && o.area >= speck; o.rgb = o.blended ? o.sum.map(v => v / o.area) : pal[o.lab]; if (o.on) count++; });
+    // Photographs and very busy art have no clean shapes: trace the outline only
+    if (count > 420) { const one = shapes.findIndex(o => o.on); for (let p = 0; p < n; p++) if (id[p] >= 0) id[p] = one; shapes.forEach((o, i) => { o.on = i === one; }); }
+
+    // How thick each shape is, and what it borders
+    const rimOf = new Uint8Array(n), measure = () => {
+      shapes.forEach(o => { o.thick = o.side = o.open = 0; o.next = {}; });
+      for (let p = w; p < n - w; p++) {
+        const s = id[p]; rimOf[p] = 0; if (s < 0 || (id[p - 1] === s && id[p + 1] === s && id[p - w] === s && id[p + w] === s)) continue;
+        const o = shapes[s]; rimOf[p] = 1; for (const q of [p - 1, p + 1, p - w, p + w]) { const t = id[q]; if (t !== s) { o.side++; if (t < 0) o.open++; else o.next[t] = (o.next[t] || 0) + 1; } }
+      }
+    };
+    measure();
+    // Slivers between two areas are soft edges, not artwork (screenshots of logos are full of them): split them between the two
+    const sliver = new Map();
+    shapes.forEach((o, i) => {
+      if (!o.on || 2 * o.area / o.side > 1.6 * soft + .5) return;
+      const by = Object.entries(o.next).map(([t, c]) => [+t, c]); if (flat) by.push([-1, o.open]); by.sort((a, b) => b[1] - a[1]);
+      if (!by[1] || by[1][1] < o.side * .2) return;
+      // Only when its colour really lies between the two
+      const tint = t => t < 0 ? back : shapes[t].rgb, A = tint(by[0][0]), B = tint(by[1][0]); blend(0, A, B, o.sum.map(v => v / o.area));
+      if (apart(A, B) > 84 && miss < 100) sliver.set(i, [by[0][0], by[1][0], A, B]);
+    });
+    if (sliver.size) {
+      const to = t => { for (let j = 0; j < 4 && sliver.has(t); j++) t = sliver.get(t)[0]; return sliver.has(t) ? -1 : t; };
+      for (let p = 0; p < n; p++) { const v = id[p] >= 0 && sliver.get(id[p]); if (v) id[p] = to(blend(p * 4, v[2], v[3]) < .5 ? v[0] : v[1]); }
+      sliver.forEach((_, i) => { shapes[i].on = false; }); measure();
+    }
+    let field = distances(rimOf, w, h); for (let p = 0; p < n; p++) if (id[p] >= 0 && field.dist[p] > shapes[id[p]].thick) shapes[id[p]].thick = field.dist[p];
+    // On a light background, paper shut inside a letter or a ring is background, but paper-coloured lettering on a badge is artwork.
+    // The holes in letters are compact, and the space inside a ring is wider than the ring; lettering is long and thin.
+    if (flat && !dark) {
+      const groups = {}, gone = new Set(); shapes.forEach((o, i) => { if (!o.on || o.lab) return; if (o.open) gone.add(i); else { const by = Object.entries(o.next).sort((p, q) => q[1] - p[1])[0]; if (by) (groups[by[0]] = groups[by[0]] || []).push(i); } });
+      for (const e in groups) {
+        const list = groups[e], o = shapes[e], long = list.map(i => Object.keys(shapes[i].next).length > 1 ? 9 : shapes[i].area / (Math.PI * (shapes[i].thick + .7) ** 2)).sort((p, q) => p - q)[list.length >> 1];
+        const holes = long < 4.5 || (list.length < 3 && (o.x1 - o.x0) * (o.y1 - o.y0) < iw * ih * .35);
+        list.forEach(i => { if (holes || shapes[i].thick > o.thick * .9) gone.add(i); });
+      }
+      if (gone.size) { for (let p = 0; p < n; p++) if (gone.has(id[p])) id[p] = -1; gone.forEach(i => { shapes[i].on = false; }); measure(); }
+    }
+
+    // Black next to colour is the unlit panel. Black on its own is lettering, and gets white LED.
+    const total = {}; shapes.forEach(o => { if (o.on) { o.kin = kin[o.lab]; total[o.kin] = (total[o.kin] || 0) + o.area; o.dark = Math.max(...o.rgb) < 70; } });
+    shapes.forEach(o => { if (o.on) { let lit = 0; for (const t in o.next) if (!shapes[t].dark) lit += o.next[t]; o.unlit = o.dark && lit > o.side * .3; o.led = ledColor(o.rgb); } });
+    // Where two lit colours meet, one line is enough: it goes to the rarer colour, usually the lettering.
+    // A shape that only brushes another keeps its line whole. A colour left with no line at all gets one around its outside.
+    const has = {};
+    shapes.forEach(o => {
+      if (!o.on) return; const meets = {}; for (const t in o.next) { const b = shapes[t]; meets[b.kin] = (meets[b.kin] || 0) + o.next[t]; }
+      o.seeds = {}; const v = has[o.kin] = has[o.kin] || [0, 0]; v[0] += o.open; v[1] += o.side;
+      for (const t in o.next) { const b = shapes[t]; if (o.seeds[t] = b.unlit || total[b.kin] > total[o.kin] || (b.kin === o.kin && b.area > o.area) || meets[b.kin] < o.side * .12) v[0] += o.next[t]; }
+    });
+    shapes.forEach(o => { if (o.on && has[o.kin][0] < has[o.kin][1] * .2) for (const t in o.next) { const b = shapes[t]; o.seeds[t] = o.seeds[t] || b.x0 <= o.x0 && b.x1 >= o.x1 && b.y0 <= o.y0 && b.y1 >= o.y1; } });
+
+    // Clean soft edges: keep each shape's own colour and turn the blend with its neighbour into coverage
+    const cover = new Float32Array(n).fill(1), mark = new Uint8Array(n), clean = new Uint8ClampedArray(d);
+    const inner = (p, q, s) => { const r = p + (p - q) * reach; return id[r] === s ? [d[r * 4], d[r * 4 + 1], d[r * 4 + 2]] : pal[shapes[s].lab]; };
+    const sharp = t => clamp((t - .5) * soft + .5);
+    for (let p = w; p < n - w; p++) {
+      const s = id[p], i = p * 4;
+      if (s < 0) {
+        clean[i + 3] = 0; const q = id[p + 1] >= 0 ? p + 1 : id[p - 1] >= 0 ? p - 1 : id[p + w] >= 0 ? p + w : id[p - w] >= 0 ? p - w : -1; if (q < 0) continue;
+        const own = inner(q, p, id[q]), t = flat ? blend(i, back, own) : d[i + 3] / 255; clean[i] = own[0]; clean[i + 1] = own[1]; clean[i + 2] = own[2]; clean[i + 3] = 255 * sharp(t); continue;
+      }
+      if (!rimOf[p] && id[p - 1] === s && id[p + 1] === s && id[p - w] === s && id[p + w] === s) { clean[i + 3] = 255; continue; }
+      const o = shapes[s]; let seed = 0, hole = -1, beside = -1;
+      for (const q of [p - 1, p + 1, p - w, p + w]) { const t = id[q]; if (t === s) continue; if (t < 0) { hole = q; seed = 1; } else { beside = q; if (o.seeds[t]) seed = 1; } }
+      clean[i + 3] = 255;
+      if (hole >= 0) { const own = inner(p, hole, s); cover[p] = Math.max(.1, sharp(flat ? blend(i, back, own) : d[i + 3] / 255)); clean[i] = own[0]; clean[i + 1] = own[1]; clean[i + 2] = own[2]; clean[i + 3] = 255 * cover[p]; }
+      else if (beside >= 0) cover[p] = Math.max(.1, sharp(blend(i, pal[shapes[id[beside]].lab], pal[o.lab])));
+      mark[p] = o.unlit ? 0 : seed;
+    }
+
+    // LED lines: a band just inside each lit edge. Big shapes get a fatter tube, small lettering a finer one.
+    field = distances(mark, w, h); shapes.forEach(o => { o.deep = 0; });
+    const mine = p => { const s = id[p]; return s >= 0 && !shapes[s].unlit && id[field.near[p]] === s; };
+    for (let p = 0; p < n; p++) if (id[p] >= 0 && mine(p)) { const o = shapes[id[p]]; if (field.dist[p] > o.deep) o.deep = field.dist[p]; }
+    const u = Math.max(iw, ih * 1.3);
+    shapes.forEach(o => { o.tube = Math.max(u * .0038, Math.min(u * .0088, o.deep * .42)); o.inset = o.tube * .3; });
+    const line = new Uint8Array(n), core = new Uint8Array(n);
+    for (let p = 0; p < n; p++) if (id[p] >= 0 && field.dist[p] < u * .02 && mine(p)) {
+      const o = shapes[id[p]], e = field.dist[p] + cover[field.near[p]] - .5, a = e - o.inset, b = o.inset + o.tube - e, q = o.tube * .22;
+      line[p] = 255 * clamp(a + .5) * clamp(b + .5); core[p] = 255 * clamp((a - q) / 1.3 + .5) * clamp((b - q) / 1.3 + .5);
+    }
+    im.data.set(clean); g.putImageData(im, 0, 0);
+
+    // How far each empty pixel is from the artwork, for panels, halos and shadows
+    const solid = new Uint8Array(n); for (let p = 0; p < n; p++) solid[p] = id[p] >= 0 ? 1 : 0;
+    const around = distances(solid, w, h), out = around.dist; for (let p = 0; p < n; p++) out[p] = solid[p] ? 0 : Math.max(.01, out[p] + .5 - cover[around.near[p]]);
+    const paint = (test, col) => { const q = make(w, h), t = q.getContext('2d'), o = t.createImageData(w, h), e = o.data, fn = typeof col === 'function'; for (let p = 0, i = 0; p < n; p++, i += 4) { const v = test(p); if (v > 0) { const r = fn ? col(p) : col; e[i] = r[0]; e[i + 1] = r[1]; e[i + 2] = r[2]; e[i + 3] = 255 * v; } } t.putImageData(o, 0, 0); return q; };
+    const kept = new Map(), keep = (key, fn) => { if (!kept.has(key)) { if (kept.size > 17) kept.delete(kept.keys().next().value); kept.set(key, fn()); } return kept.get(key); };
+    // A panel cut to the artwork: grown by r, pockets filled, inside corners eased the way a router leaves them.
+    // Worked out on a coarse grid with room to spare, then read back smoothly.
+    const board = r => {
+      const q = r * 4.5, z = 3, e = Math.max(0, Math.ceil((r + q + 9 - pad) / z)), bw = Math.ceil(w / z) + 2 * e + 2, bh = Math.ceil(h / z) + 2 * e + 2, on = new Uint8Array(bw * bh), seen = new Uint8Array(bw * bh);
+      for (let y = 0, p = 0; y < h; y++) for (let x = 0; x < w; x++, p++) if (solid[p]) on[((y / z | 0) + e) * bw + (x / z | 0) + e] = 1;
+      const far = distances(on, bw, bh).dist; let top = 0;
+      const visit = p => { if (p >= 0 && p < bw * bh && !seen[p] && far[p] * z > r + q) { seen[p] = 1; stack[top++] = p; } };
+      visit(0); visit(bw - 1); visit(bw * bh - bw); visit(bw * bh - 1);
+      while (top) { const p = stack[--top], x = p % bw; if (x) visit(p - 1); if (x < bw - 1) visit(p + 1); visit(p - bw); visit(p + bw); }
+      const f = distances(seen, bw, bh).dist;
+      return p => { const x = (p % w - 1) / z + e, y = ((p / w | 0) - 1) / z + e, i = Math.max(0, x | 0), j = Math.max(0, y | 0), u = Math.max(0, x - i), v = Math.max(0, y - j), o = j * bw + i; return ((f[o] * (1 - u) + f[o + 1] * u) * (1 - v) + (f[o + bw] * (1 - u) + f[o + bw + 1] * u) * v) * z - q; }; // above zero is inside the panel
+    };
+    const lits = shapes.filter(o => o.on && !o.unlit), white = o => o.led[2] > 230 && o.led[0] > 230 && o.led[1] > 230, hex = r => '#' + r.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+    const main = lits.filter(o => !white(o)).sort((p, q) => q.area - p.area)[0] || lits[0], base = main ? main.led : [238, 243, 255];
+    const glowOf = p => { const o = shapes[id[around.near[p]]]; return !o || o.unlit ? base : o.led; };
+    return {
+      width: iw, height: ih, pad, art: c, main: hex(base), colors: new Set(lits.map(o => hex(o.led))).size,
+      plate: r => keep(`p${r.toFixed(1)}`, () => { const f = board(r); return paint(p => clamp(f(p) + .5), [255, 255, 255]); }),
+      rim: (r, wide) => keep(`e${r.toFixed(1)}-${wide.toFixed(1)}`, () => { const f = board(r); return paint(p => { const v = f(p); return clamp(v + .5) * clamp(wide - v + .5); }, [255, 255, 255]); }),
+      // Light in the gap around the artwork, in the colour of the shape beside it
+      ring: (from, to) => keep(`r${from.toFixed(1)}-${to.toFixed(1)}`, () => paint(p => out[p] ? clamp(out[p] - from + .5) * clamp(to - out[p] + .5) : 0, glowOf)),
+      // The LED itself, or its hotter middle
+      led: part => keep('l' + part, () => paint(part === 'core' ? p => core[p] / 255 : p => line[p] / 255, p => { const r = shapes[id[p]].led; return part === 'core' ? r.map(v => v + (255 - v) * .62) : r; })),
+      // The artwork lit from inside, with black lettering turned white. Grey is the version a chosen colour tints.
+      face: grey => keep('f' + !!grey, () => paint(p => clean[p * 4 + 3] / 255, p => { const i = p * 4, o = shapes[id[p] < 0 ? id[around.near[p]] : id[p]]; let r = clean[i], y = clean[i + 1], b = clean[i + 2]; if (o && o.dark && !o.unlit) r = y = b = 244; else if (o && !o.dark) { const k = Math.max(1, Math.min(2.4, 210 / Math.max(...o.rgb))); r *= k; y *= k; b *= k; } if (grey) r = y = b = 50 + .8 * (.35 * r + .5 * y + .15 * b); return [r, y, b]; }))
+    };
+  }
+
   function mode() {
-    state.solid = state.logo && outside(state.logo);
+    if (!state.logo) state.brand = false;
+    $('brand').hidden = !state.logo; $(state.brand ? 'colors-own' : `colors-${state.color}`).checked = true;
     $('fonts').parentElement.disabled = !!state.logo;
     $('sizer').hidden = !state.photo; $('roofwrap').hidden = $('walls').parentElement.hidden = !!state.photo;
     $('reset').hidden = !state.photo && !state.logo;
@@ -459,7 +684,7 @@
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     try { await fn(f); touched = true; mode(); if (Math.abs($('design').getBoundingClientRect().top) > innerHeight) $('design').scrollIntoView(); } catch { say('That file would not open. Try a JPG or PNG.'); }
   }; };
-  pick('logo', async f => { const l = cutOut(await readImage(f, 700)); if (!l) throw 0; state.logo = l; say('Your logo is a sign. It stays on your device until you send it.'); });
+  pick('logo', async f => { await readLogo(f); say('Your logo is a sign. It stays on your device until you send it.'); });
   pick('photo', async f => { state.photo = await readImage(f, 1800); say('Drag the sign into place. Your photo stays on your device.'); });
   $('size').oninput = e => { state.size = +e.target.value; draw(); };
   $('reset').onclick = () => { state.logo = state.photo = null; state.px = .5; state.py = .4; state.size = 1; $('size').value = 1; say(''); mode(); };
@@ -474,7 +699,7 @@
   $('addlogo').onclick = () => $('logo').click();
   $('mine').onclick = async () => {
     try {
-      state.logo = cutOut(await readImage(await (await fetch('images/logo-s.webp')).blob(), 700)); state.photo = null;
+      await readLogo(await (await fetch('images/logo-s.webp')).blob()); state.photo = null;
       say('That is my logo. Now add yours.'); mode(); $('design').scrollIntoView();
     } catch { $('design').scrollIntoView(); }
   };
