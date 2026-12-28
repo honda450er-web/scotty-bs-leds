@@ -382,7 +382,8 @@
     const also = [state.roof && !state.photo && 'roofline', state.tag.trim() && 'small line'].filter(Boolean).join(' and ');
     const extra = `${state.tag.trim() ? `, with "${state.tag.trim()}" underneath` : ''}${state.color2 >= 0 && also ? `, ${also} in ${COLORS[state.color2][0].toLowerCase()}` : ''}`;
     const place = state.photo ? ' on a photo of my building' : '';
-    const words = state.logo ? `${style} in ${state.brand ? 'my logo\'s colors' : color}${extra}` : `${name ? `"${name}", ` : ''}${style} in ${color}, ${FONTS[state.font][0].toLowerCase()} lettering${state.roof && !state.photo ? ', roofline lighting' : ''}${extra}`;
+    const lined = state.roof && !state.photo && !$('roof').hidden;  // the short sign maker has no roofline switch, so its message does not ask for one
+    const words = state.logo ? `${style} in ${state.brand ? 'my logo\'s colors' : color}${extra}` : `${name ? `"${name}", ` : ''}${style} in ${color}, ${FONTS[state.font][0].toLowerCase()} lettering${lined ? ', roofline lighting' : ''}${extra}`;
     const msg = state.logo ? `Hi Scotty, I turned my logo into a sign${place} on your website: ${words}. I'll send the picture next. Can I get a quote?`
       : `Hi Scotty, I made a sign idea${place} on your website: ${words}. Can I get a quote?`;
     const full = state.logo || state.photo ? msg : `${msg}\n\nSee it here: ${link()}`;
@@ -391,8 +392,8 @@
     $('copy').hidden = !!(state.logo || state.photo); $('more').href = link();
     // The drawn buildings and the name in lights around the site wear the same color
     const glow = COLORS[state.color2 < 0 ? state.color : state.color2][1]; document.documentElement.style.setProperty('--lc', glow);
-    // The contact form offers to include the design
-    if (touched) try { sessionStorage.setItem('glow', glow); sessionStorage.setItem('design', state.logo ? `my logo as a sign, ${words}.` : `${words}.${state.photo ? '' : ` ${link()}`}`); } catch {}
+    // The contact form and every text button on this page include the design. It is newer than a color picked elsewhere, so that color goes
+    if (touched) { try { sessionStorage.setItem('glow', glow); sessionStorage.setItem('design', state.logo ? `my logo as a sign, ${words}.` : `${words}.${state.photo ? '' : ` ${link()}`}`); sessionStorage.removeItem('tone'); } catch {} dispatchEvent(new Event('sketch')); }
     canvas.setAttribute('aria-label', state.logo ? `Preview of your logo as a lit sign${place}` : `Preview of a sign reading ${name || SAMPLE}, ${style} in ${color}${state.photo ? ' on your building' : state.roof ? ' with matching roofline lighting' : ''}, ${state.on ? 'lit at night' : 'switched off'}`);
     redraw();
   }
