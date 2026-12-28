@@ -384,10 +384,10 @@
     $('send').href = MOBILE ? `sms:${PHONE}?&body=${encodeURIComponent(full)}` : `mailto:scottybleds@gmail.com?subject=${encodeURIComponent('Sign idea' + (name ? ': ' + name : ''))}&body=${encodeURIComponent(full.replace(/\n/g, '\r\n'))}`;
     if (touched && MOBILE) $('bartext').href = $('send').href;
     $('copy').hidden = !!(state.logo || state.photo); $('more').href = link();
-    // The three drawn buildings on the home page wear the same color
-    const sites = document.querySelector('.sites'); if (sites) sites.style.setProperty('--lc', COLORS[state.color2 < 0 ? state.color : state.color2][1]);
+    // The drawn buildings and the name in lights around the site wear the same color
+    const glow = COLORS[state.color2 < 0 ? state.color : state.color2][1]; document.documentElement.style.setProperty('--lc', glow);
     // The contact form offers to include the design
-    if (touched) try { sessionStorage.setItem('design', state.logo || state.photo ? '' : link()); } catch {}
+    if (touched) try { sessionStorage.setItem('glow', glow); sessionStorage.setItem('design', state.logo || state.photo ? '' : link()); } catch {}
     canvas.setAttribute('aria-label', state.logo ? `Preview of your logo as a lit sign${place}` : `Preview of a sign reading ${name || SAMPLE}, ${style} in ${color}${state.photo ? ' on your building' : state.roof ? ' with matching roofline lighting' : ''}, ${state.on ? 'lit at night' : 'switched off'}`);
     redraw();
   }
@@ -752,6 +752,8 @@
   const resize = () => { if (measure()) { buildWall(); draw(); } };
   // Browsers may restore typed text after going back
   try { $('name').value = $('name').value || sessionStorage.getItem('sign') || ''; } catch {}
+  const first = $('make').dataset.style; if (first) state.style = first; // a page can open on its own style
+  try { const c = COLORS.findIndex(x => x[1] === sessionStorage.getItem('glow')); if (c >= 0) state.color = c; } catch {}
   state.text = $('name').value; state.tag = $('tag').value; state.roof = $('roof').checked;
   if (readLink()) $('design').scrollIntoView(); else showState();
   addEventListener('hashchange', async () => { if (readLink()) { $('design').scrollIntoView(); await loadFont(); mode(); } });
