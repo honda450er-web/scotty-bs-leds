@@ -22,9 +22,10 @@
     ['Block', '400 100px "Russo One"'], ['Script', '400 100px Pacifico'],
     ['Round', '700 100px Fredoka'], ['Classic', '400 100px "Alfa Slab One"']
   ];
+  const SAMPLE = "Scotty B's"; // shown until a name is typed
   const WALLS = ['Dark wood', 'Brick', 'Light block', 'Metal'];
   // color2 is for the small line and the roofline; -1 means match the sign
-  const state = { tag: '', color2: -1, wall: 0, text: '', style: 'outline', color: 0, font: 0, roof: true, on: true, logo: null, brand: false, photo: null, px: .5, py: .4, size: 1 };
+  const state = { tag: '', color2: -1, wall: 0, text: '', style: 'halo', color: 2, font: 0, roof: true, on: true, logo: null, brand: false, photo: null, px: .5, py: .4, size: 1 };
   let W = 0, H = 0, S = 1, wall = null, night = 1, box = null, power = 0, raf = 0;
 
   const make = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
@@ -111,7 +112,7 @@
 
   // Fit the name on one or two lines, whichever comes out larger
   function layout(cx, cy, maxW, maxH) {
-    const text = state.text.trim() || 'Your Name', words = text.split(/\s+/), options = [[text]];
+    const text = state.text.trim() || SAMPLE, words = text.split(/\s+/), options = [[text]];
     for (let i = 1; i < words.length; i++) options.push([words.slice(0, i).join(' '), words.slice(i).join(' ')]);
     let best = null;
     for (const lines of options) {
@@ -359,9 +360,11 @@
     $('send').href = MOBILE ? `sms:${PHONE}?&body=${encodeURIComponent(full)}` : `mailto:scottybleds@gmail.com?subject=${encodeURIComponent('Sign idea' + (name ? ': ' + name : ''))}&body=${encodeURIComponent(full.replace(/\n/g, '\r\n'))}`;
     if (touched && MOBILE) $('bartext').href = $('send').href;
     $('copy').hidden = !!(state.logo || state.photo); $('more').href = link();
+    // The three drawn buildings on the home page wear the same color
+    const sites = document.querySelector('.sites'); if (sites) sites.style.setProperty('--lc', COLORS[state.color2 < 0 ? state.color : state.color2][1]);
     // The contact form offers to include the design
     if (touched) try { sessionStorage.setItem('design', state.logo || state.photo ? '' : link()); } catch {}
-    canvas.setAttribute('aria-label', state.logo ? `Preview of your logo as a lit sign${place}` : `Preview of a sign reading ${name || 'Your Name'}, ${style} in ${color}${state.photo ? ' on your building' : state.roof ? ' with matching roofline lighting' : ''}, ${state.on ? 'lit at night' : 'switched off'}`);
+    canvas.setAttribute('aria-label', state.logo ? `Preview of your logo as a lit sign${place}` : `Preview of a sign reading ${name || SAMPLE}, ${style} in ${color}${state.photo ? ' on your building' : state.roof ? ' with matching roofline lighting' : ''}, ${state.on ? 'lit at night' : 'switched off'}`);
     draw();
   }
 
@@ -724,8 +727,9 @@
   }
   const resize = () => { if (measure()) { buildWall(); draw(); } };
   // Browsers may restore typed text after going back
+  try { $('name').value = $('name').value || sessionStorage.getItem('sign') || ''; } catch {}
   state.text = $('name').value; state.tag = $('tag').value; state.roof = $('roof').checked;
-  if (readLink()) $('design').scrollIntoView();
+  if (readLink()) $('design').scrollIntoView(); else showState();
   addEventListener('hashchange', async () => { if (readLink()) { $('design').scrollIntoView(); await loadFont(); mode(); } });
   update();
   // Let the page appear first, then draw the sign
