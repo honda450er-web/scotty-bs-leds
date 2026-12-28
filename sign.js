@@ -98,6 +98,7 @@
     return { size: best.size, rows: best.lines.map((t, i) => [t, cx, y0 + i * best.step]) };
   }
 
+  let version = 0;
   function draw() {
     if (!W) return;
     const color = COLORS[state.color][1], hot = mix(color, '#ffffff', .72), own = !!state.photo, logo = state.logo;
@@ -240,15 +241,28 @@
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   function animatePower() {
     cancelAnimationFrame(raf);
-    const from = power, to = state.on ? 1 : 0, start = performance.now(), ms = to ? 900 : 250;
+    const from = power, to = state.on ? 1 : 0, ms = to ? 900 : 250;
     if (calm.matches) { power = to; draw(); return; }
+    // Draw the sign unlit and lit once each, then fade between the two: far lighter work for phones
+    const copy = () => { const c = make(canvas.width, canvas.height); c.getContext('2d').drawImage(canvas, 0, 0); return c; };
+    const snap = v => {
+      const before = copy(); if (power === v) return before;
+      const was = power; power = v; draw(); const c = copy(); power = was;
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.drawImage(before, 0, 0); return c;
+    };
+    const mine = ++version; let dark = null, lit = null, begun = 0;
     const step = now => {
-      const t = Math.min(1, (now - start) / ms);
+      if (mine !== version) { power = to; draw(); return; }
+      if (!dark) { dark = snap(0); raf = requestAnimationFrame(step); return; }
+      if (!lit) { lit = snap(1); raf = requestAnimationFrame(step); return; }
+      begun = begun || now;
+      const t = Math.min(1, (now - begun) / ms);
       // One soft dip on the way up, like a sign warming
       const curve = to ? t * t * (3 - 2 * t) - .28 * Math.exp(-(((t - .5) / .1) ** 2)) : t;
       power = Math.max(0, Math.min(1, from + (to - from) * curve));
-      draw();
-      if (t < 1) raf = requestAnimationFrame(step); else { power = to; draw(); }
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.drawImage(dark, 0, 0);
+      ctx.globalAlpha = power; ctx.drawImage(lit, 0, 0); ctx.globalAlpha = 1;
+      if (t < 1) raf = requestAnimationFrame(step); else power = to;
     };
     raf = requestAnimationFrame(step);
   }
@@ -267,6 +281,7 @@
   }
 
   function update() {
+    version++;
     const name = state.text.trim(), color = COLORS[state.color][0].toLowerCase();
     const style = STYLES.find(s => s[0] === state.style)[1].replace(/^[LH](?=[a-z])/, c => c.toLowerCase());
     const place = state.photo ? ' on a photo of my building' : '';
@@ -405,12 +420,14 @@
     const r = canvas.getBoundingClientRect();
     if (!r.width || (Math.round(r.width) === W && Math.round(r.height) === H)) return;
     W = Math.round(r.width); H = Math.round(r.height); S = Math.min(devicePixelRatio || 1, W > 900 ? 1.5 : 2);
-    canvas.width = W * S; canvas.height = H * S; buildWall(); draw();
+    canvas.width = W * S; canvas.height = H * S; version++; buildWall(); draw();
   }
   // Browsers may restore typed text after going back
   state.text = $('name').value; state.roof = $('roof').checked;
   readLink();
   addEventListener('hashchange', async () => { if (readLink()) { await loadFont(); mode(); } });
-  new ResizeObserver(resize).observe(canvas); resize(); update();
-  loadFont().then(() => { update(); animatePower(); });
+  update();
+  // Let the page appear first, then draw the sign
+  const painted = new Promise(r => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 400); });
+  Promise.all([loadFont(), painted]).then(() => { new ResizeObserver(resize).observe(canvas); resize(); animatePower(); });
 })();
