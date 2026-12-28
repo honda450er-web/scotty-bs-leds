@@ -143,7 +143,7 @@
     // The small line sits under the name or logo, as solid lit letters
     let tag = null;
     if (small) {
-      const f = z => `700 ${z}px Saira, Arial, sans-serif`; ctx.font = f(100);
+      const f = z => `700 ${z}px "SB Sans", Arial, sans-serif`; ctx.font = f(100);
       const z = Math.min(room * .23, maxW * .94 / ctx.measureText(small).width * 100), tall = logo ? box[3] : L.tall;
       const pad = em * (traced ? .2 : .1) + z * .3, lift = (z * .72 + pad) / 2;
       if (logo) box[1] -= lift; else L.rows.forEach(r => { r[2] -= lift; });
@@ -301,7 +301,7 @@
     }
 
     if (tag) {
-      ctx.strokeStyle = '#0b090b'; ctx.lineWidth = tag.z * .3; ctx.font = `700 ${tag.z}px Saira, Arial, sans-serif`; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#0b090b'; ctx.lineWidth = tag.z * .3; ctx.font = `700 ${tag.z}px "SB Sans", Arial, sans-serif`; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
       ctx.strokeText(small, cx + tag.z * .03, tag.y + tag.z * .06);
       ctx.fillStyle = '#8d8785'; tag.paint(ctx);
       ctx.globalAlpha = power; ctx.fillStyle = mix(second, '#ffffff', .14); tag.paint(ctx); ctx.globalAlpha = 1;
@@ -745,7 +745,7 @@
   const loadFont = () => Promise.race([document.fonts.load(FONTS[state.font][1]).catch(() => {}), new Promise(r => setTimeout(r, 2500))]);
   function measure() {
     const r = canvas.getBoundingClientRect();
-    if (!r.width || (Math.round(r.width) === W && Math.round(r.height) === H)) return false;
+    if (!r.width || r.height < 60 || (Math.round(r.width) === W && Math.round(r.height) === H)) return false; // squeezed shut for a moment: keep the last picture
     W = Math.round(r.width); H = Math.round(r.height); S = Math.min(devicePixelRatio || 1, W > 900 ? 1.5 : 2);
     canvas.width = W * S; canvas.height = H * S; version++; return true;
   }
