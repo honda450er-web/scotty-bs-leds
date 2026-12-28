@@ -445,7 +445,7 @@
   }
   const pick = (id, fn) => { $(id).onchange = async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    try { await fn(f); touched = true; mode(); if (scrollY > innerHeight) $('top').scrollIntoView(); } catch { say('That file would not open. Try a JPG or PNG.'); }
+    try { await fn(f); touched = true; mode(); if (Math.abs($('design').getBoundingClientRect().top) > innerHeight) $('design').scrollIntoView(); } catch { say('That file would not open. Try a JPG or PNG.'); }
   }; };
   pick('logo', async f => { const l = cutOut(await readImage(f, 700)); if (!l) throw 0; state.logo = l; say('Your logo is a sign. It stays on your device until you send it.'); });
   pick('photo', async f => { state.photo = await readImage(f, 1800); say('Drag the sign into place. Your photo stays on your device.'); });
@@ -462,15 +462,15 @@
   document.querySelectorAll('[data-try]').forEach(b => b.onclick = () => {
     const i = STYLES.findIndex(s => s[0] === b.dataset.try);
     $(`styles-${i}`).checked = true; state.style = b.dataset.try; update();
-    $('top').scrollIntoView(); $('name').focus({ preventScroll: true });
+    $('design').scrollIntoView(); $('name').focus({ preventScroll: true });
   });
 
   $('addlogo').onclick = () => $('logo').click();
   $('mine').onclick = async () => {
     try {
       state.logo = cutOut(await readImage(await (await fetch('images/logo-s.webp')).blob(), 700)); state.photo = null;
-      say('That is my logo. Now add yours.'); mode(); $('top').scrollIntoView();
-    } catch { $('top').scrollIntoView(); }
+      say('That is my logo. Now add yours.'); mode(); $('design').scrollIntoView();
+    } catch { $('design').scrollIntoView(); }
   };
   $('copy').onclick = async () => {
     try { await navigator.clipboard.writeText(link()); say('Link copied. Anyone who opens it sees this sign.'); }
@@ -495,8 +495,8 @@
   }
   // Browsers may restore typed text after going back
   state.text = $('name').value; state.tag = $('tag').value; state.roof = $('roof').checked;
-  readLink();
-  addEventListener('hashchange', async () => { if (readLink()) { await loadFont(); mode(); } });
+  if (readLink()) $('design').scrollIntoView();
+  addEventListener('hashchange', async () => { if (readLink()) { $('design').scrollIntoView(); await loadFont(); mode(); } });
   update();
   // Let the page appear first, then draw the sign
   const painted = new Promise(r => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 400); });
