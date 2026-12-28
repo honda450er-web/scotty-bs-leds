@@ -19,7 +19,9 @@
     ['Block', '400 100px "Russo One"'], ['Script', '400 100px Pacifico'],
     ['Round', '700 100px Fredoka'], ['Classic', '400 100px "Alfa Slab One"']
   ];
-  const state = { text: '', style: 'outline', color: 0, font: 0, roof: true, on: true, logo: null, photo: null, px: .5, py: .4, size: 1 };
+  const WALLS = ['Dark wood', 'Brick', 'Light block', 'Metal'];
+  // color2 is for the small line and the roofline; -1 means match the sign
+  const state = { tag: '', color2: -1, wall: 0, text: '', style: 'outline', color: 0, font: 0, roof: true, on: true, logo: null, photo: null, px: .5, py: .4, size: 1 };
   let W = 0, H = 0, S = 1, wall = null, night = 1, box = null, power = 0, raf = 0;
 
   const make = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
@@ -42,6 +44,7 @@
     }
     let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     g.scale(S, S);
+    if (state.wall) { paintWall(g, rnd); wall = c; return; }
     const plank = Math.max(34, W / 30);
     for (let x = 0; x < W; x += plank) {
       const v = 128 + rnd() * 26;
@@ -54,6 +57,29 @@
       g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(x + 2, 0, 1.2, H);
     }
     wall = c;
+  }
+
+  function paintWall(g, rnd) {
+    const grey = (v, r = 0, b = 0) => `rgb(${v + r | 0},${v | 0},${v + b | 0})`;
+    if (state.wall === 3) {
+      // Ribbed metal panels
+      const rib = Math.max(20, W / 58);
+      for (let x = 0; x < W; x += rib) {
+        const f = g.createLinearGradient(x, 0, x + rib, 0);
+        f.addColorStop(0, '#4d5054'); f.addColorStop(.12, '#c3c7cc'); f.addColorStop(.3, '#93979c'); f.addColorStop(.8, '#85898e'); f.addColorStop(1, '#3e4145');
+        g.fillStyle = f; g.fillRect(x, 0, rib + 1, H);
+      }
+      return;
+    }
+    const brick = state.wall === 1, bw = brick ? Math.max(30, W / 34) : Math.max(74, W / 13), bh = brick ? bw * .36 : bw * .5, gap = brick ? 2.4 : 1.6;
+    g.fillStyle = brick ? '#6f6a67' : '#8e8d8c'; g.fillRect(0, 0, W, H);
+    for (let y = 0, row = 0; y < H; y += bh, row++) for (let x = row % 2 ? -bw / 2 : 0; x < W; x += bw) {
+      g.fillStyle = brick ? grey(98 + rnd() * 40, 46, -10) : grey(188 + rnd() * 14, 2, -2);
+      g.fillRect(x, y, bw - gap, bh - gap);
+      g.fillStyle = 'rgba(255,255,255,.13)'; g.fillRect(x, y, bw - gap, 1);
+      g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(x, y + bh - gap - 1.2, bw - gap, 1.2);
+      for (let i = 0; i < (brick ? 5 : 14); i++) { g.fillStyle = `rgba(${rnd() > .5 ? '255,255,255' : '0,0,0'},${rnd() * .1})`; g.fillRect(x + rnd() * (bw - gap - 4), y + rnd() * (bh - gap - 3), 1 + rnd() * 4, 1 + rnd() * 2); }
+    }
   }
 
   // Sum of progressively wider blurs, built by halving and doubling (works in every browser)
@@ -95,19 +121,29 @@
       if (!best || size > best.size * 1.05) best = { lines, size, up: up * size / 100, step: step * size / 100, tall: tall * size / 100 };
     }
     const y0 = cy - best.tall / 2 + best.up;
-    return { size: best.size, rows: best.lines.map((t, i) => [t, cx, y0 + i * best.step]) };
+    return { size: best.size, tall: best.tall, rows: best.lines.map((t, i) => [t, cx, y0 + i * best.step]) };
   }
 
   let version = 0;
   function draw() {
     if (!W) return;
-    const color = COLORS[state.color][1], hot = mix(color, '#ffffff', .72), own = !!state.photo, logo = state.logo;
+    const color = COLORS[state.color][1], hot = mix(color, '#ffffff', .72), second = state.color2 < 0 ? color : COLORS[state.color2][1], own = !!state.photo, logo = state.logo;
     const roofY = own ? 0 : H * .12, groundY = own ? H : H * .87, roof_ = state.roof && !own;
     const cx = own ? state.px * W : W / 2, cy = own ? state.py * H : (roofY + 8 + groundY) / 2;
-    const maxW = own ? W * .5 * state.size : W * (W < 600 ? .84 : .7), maxH = own ? H * .42 * state.size : (groundY - roofY) * (W < 600 ? .58 : .66);
+    const maxW = own ? W * .5 * state.size : W * (W < 600 ? .84 : .7), room = own ? H * .42 * state.size : (groundY - roofY) * (W < 600 ? .58 : .66);
+    const small = state.tag.trim(), maxH = small ? room * .72 : room;
     const L = logo ? null : layout(cx, cy, maxW, maxH);
     if (logo) { const k = Math.min(maxW / logo.width, maxH / logo.height); box = [cx - logo.width * k / 2, cy - logo.height * k / 2, logo.width * k, logo.height * k]; }
     const em = logo ? Math.min(box[3], box[2] * .7) * .55 : L.size, tube = Math.max(2.4, em * .052);
+    // The small line sits under the name or logo, as solid lit letters
+    let tag = null;
+    if (small) {
+      const f = z => `700 ${z}px Saira, Arial, sans-serif`; ctx.font = f(100);
+      const z = Math.min(room * .23, maxW * .94 / ctx.measureText(small).width * 100), tall = logo ? box[3] : L.tall;
+      const pad = em * (state.style === 'outline' ? .2 : .1) + z * .3, lift = (z * .72 + pad) / 2;
+      if (logo) box[1] -= lift; else L.rows.forEach(r => { r[2] -= lift; });
+      tag = { z, y: cy - lift + tall / 2 + pad + z * .72, paint: (g, x = 0, y = 0) => { g.font = f(z); g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round'; g.fillText(small, cx + x, tag.y + y); } };
+    }
     const each = (g, fn) => { setFont(g, em); L.rows.forEach(r => fn(r[0], r[1], r[2])); };
     const layer = fn => { const c = make(W * S, H * S), g = c.getContext('2d'); g.scale(S, S); fn(g); return c; };
     const gap = em * .05, tints = {};
@@ -131,26 +167,31 @@
       : layer(g => { g.fillStyle = color; each(g, (t, x, y) => g.fillText(t, x, y)); });
 
     // Everything that gives off light
+    const extras = g => { g.globalAlpha = power; g.fillStyle = second; if (roof_) g.fillRect(0, roofY - 2, W, 5); if (tag) tag.paint(g); };
     const glow = make(W, H), e = glow.getContext('2d');
     e.globalAlpha = power; e.drawImage(lit, 0, 0, W, H);
-    if (roof_) { e.fillStyle = color; e.fillRect(0, roofY - 2, W, 5); }
+    if (second === color) extras(e);
     // Bigger scenes need wider light to fill the wall the same way
-    const spill = bloom(glow, W > 800 ? [0, .06, .14, .32, .7, 1.6, 3, 4] : [0, .06, .16, .36, .7, 1.2, 1.7]);
+    const wide = src => bloom(src, W > 800 ? [0, .06, .14, .32, .7, 1.6, 3, 4] : [0, .06, .16, .36, .7, 1.2, 1.7]);
 
     // Light on the wall, then the wall's own surface multiplied in
     const light = make(W, H), l = light.getContext('2d');
     const amb = l.createLinearGradient(0, 0, 0, H);
     const n = own ? night : 0, tone = (r, g, b) => `rgb(${r},${g},${b})`;
-    amb.addColorStop(0, own ? tone(205 * n, 212 * n, 255 * n) : '#2a2c39'); amb.addColorStop(1, own ? tone(190 * n, 195 * n, 235 * n) : '#1a1b24');
+    amb.addColorStop(0, own ? tone(205 * n, 212 * n, 255 * n) : ['#2a2c39', '#4b4a58', '#4a4d60', '#454956'][state.wall]); amb.addColorStop(1, own ? tone(190 * n, 195 * n, 235 * n) : ['#1a1b24', '#2c2b35', '#2b2d3a', '#292b35'][state.wall]);
     l.fillStyle = amb; l.fillRect(0, 0, W, H);
     l.globalCompositeOperation = 'lighter';
     const gain = logo && state.style === 'face' ? 1 : state.style === 'face' || (state.style === 'halo' && W > 800) ? 1 : 2;
     // Cap each channel at the LED colour so strong light stays the right hue instead of drifting to yellow
-    const cast = make(W, H), k = cast.getContext('2d');
-    k.fillStyle = '#000'; k.fillRect(0, 0, W, H); k.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < gain; i++) k.drawImage(spill, 0, 0, W, H);
-    if (!logo || state.style !== 'face') { k.globalCompositeOperation = 'darken'; k.fillStyle = color; k.fillRect(0, 0, W, H); }
-    l.drawImage(cast, 0, 0);
+    const cast = (src, cap, times) => {
+      const c = make(W, H), k = c.getContext('2d'), spill = wide(src);
+      k.fillStyle = '#000'; k.fillRect(0, 0, W, H); k.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < times; i++) k.drawImage(spill, 0, 0, W, H);
+      if (cap) { k.globalCompositeOperation = 'darken'; k.fillStyle = cap; k.fillRect(0, 0, W, H); }
+      l.drawImage(c, 0, 0);
+    };
+    cast(glow, logo && state.style === 'face' ? null : color, gain);
+    if (second !== color && (roof_ || tag)) { const o = make(W, H); extras(o.getContext('2d')); cast(o, second, 2); }
 
     ctx.setTransform(S, 0, 0, S, 0, 0);
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
@@ -168,8 +209,8 @@
     ctx.fillStyle = under; ctx.fillRect(0, roofY, W, H * .1);
     if (state.roof) {
       ctx.fillStyle = '#4a4648'; ctx.fillRect(0, roofY - 2, W, 5);
-      ctx.globalAlpha = power; ctx.fillStyle = color; ctx.fillRect(0, roofY - 2, W, 5);
-      ctx.fillStyle = hot; ctx.fillRect(0, roofY - .5, W, 2); ctx.globalAlpha = 1;
+      ctx.globalAlpha = power; ctx.fillStyle = second; ctx.fillRect(0, roofY - 2, W, 5);
+      ctx.fillStyle = mix(second, '#ffffff', .72); ctx.fillRect(0, roofY - .5, W, 2); ctx.globalAlpha = 1;
     }
     }
 
@@ -226,13 +267,21 @@
       ctx.fillStyle = f; each(ctx, (t, x, y) => ctx.fillText(t, x, y));
     }
 
+    if (tag) {
+      ctx.strokeStyle = '#0b090b'; ctx.lineWidth = tag.z * .3; ctx.font = `700 ${tag.z}px Saira, Arial, sans-serif`; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+      ctx.strokeText(small, cx + tag.z * .03, tag.y + tag.z * .06);
+      ctx.fillStyle = '#8d8785'; tag.paint(ctx);
+      ctx.globalAlpha = power; ctx.fillStyle = mix(second, '#ffffff', .14); tag.paint(ctx); ctx.globalAlpha = 1;
+      const o = make(W, H), g = o.getContext('2d'); g.globalAlpha = power; g.fillStyle = second; tag.paint(g); add(bloom(o, [0, .3, .3, .2]), .55);
+    }
+
     if (own) return;
     // Wet pavement: a squeezed, softened mirror of the wall
-    const gh = H - groundY, small = make(W / 2, gh), m = small.getContext('2d');
-    m.translate(0, small.height); m.scale(1, -1);
-    m.drawImage(canvas, 0, roofY * S, W * S, (groundY - roofY) * S, 0, 0, small.width, small.height);
+    const gh = H - groundY, mirror = make(W / 2, gh), m = mirror.getContext('2d');
+    m.translate(0, mirror.height); m.scale(1, -1);
+    m.drawImage(canvas, 0, roofY * S, W * S, (groundY - roofY) * S, 0, 0, mirror.width, mirror.height);
     ctx.fillStyle = '#08080b'; ctx.fillRect(0, groundY, W, gh);
-    ctx.globalAlpha = .6; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(bloom(small, [.2, .4, .4]), 0, groundY, W, gh); ctx.globalAlpha = 1;
+    ctx.globalAlpha = .6; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(bloom(mirror, [.2, .4, .4]), 0, groundY, W, gh); ctx.globalAlpha = 1;
     const g = ctx.createLinearGradient(0, groundY, 0, H);
     g.addColorStop(0, 'rgba(0,0,0,.75)'); g.addColorStop(.14, 'rgba(8,8,11,.1)'); g.addColorStop(1, 'rgba(20,18,19,.85)');
     ctx.fillStyle = g; ctx.fillRect(0, groundY, W, gh);
@@ -268,25 +317,32 @@
   }
 
   // A link that reopens this exact design. It sits after the #, so it is never sent to a server.
-  const link = () => `${location.origin}${location.pathname}#${new URLSearchParams({ sign: state.text.trim(), style: state.style, color: state.color, font: state.font, roof: +state.roof })}`;
+  const link = () => `${location.origin}${location.pathname}#${new URLSearchParams({ sign: state.text.trim(), style: state.style, color: state.color, font: state.font, roof: +state.roof, line: state.tag.trim(), color2: state.color2, wall: state.wall })}`;
   function readLink() {
     const q = new URLSearchParams(location.hash.slice(1));
     if (!q.has('sign')) return false;
     const num = (k, list) => Math.max(0, Math.min(list.length - 1, parseInt(q.get(k)) || 0));
     const s = Math.max(0, STYLES.findIndex(x => x[0] === q.get('style')));
-    Object.assign(state, { text: q.get('sign').slice(0, 28), style: STYLES[s][0], color: num('color', COLORS), font: num('font', FONTS), roof: q.get('roof') !== '0', logo: null, photo: null });
+    Object.assign(state, { text: q.get('sign').slice(0, 28), style: STYLES[s][0], color: num('color', COLORS), font: num('font', FONTS), roof: q.get('roof') !== '0', tag: (q.get('line') || '').slice(0, 30), color2: q.has('color2') ? Math.max(-1, Math.min(COLORS.length - 1, parseInt(q.get('color2')) || 0)) : -1, wall: num('wall', WALLS), logo: null, photo: null });
     $('name').value = state.text; $('roof').checked = state.roof;
-    $(`styles-${s}`).checked = $(`colors-${state.color}`).checked = $(`fonts-${state.font}`).checked = true;
+    showState();
     return true;
+  }
+  // Make the controls match the design
+  function showState() {
+    const s = STYLES.findIndex(x => x[0] === state.style);
+    $('tag').value = state.tag; $(`colors2-${state.color2 + 1}`).checked = $(`walls-${state.wall}`).checked = true;
+    $(`styles-${s}`).checked = $(`colors-${state.color}`).checked = $(`fonts-${state.font}`).checked = true;
   }
 
   function update() {
     version++;
     const name = state.text.trim(), color = COLORS[state.color][0].toLowerCase();
     const style = STYLES.find(s => s[0] === state.style)[1].replace(/^[LH](?=[a-z])/, c => c.toLowerCase());
+    const extra = `${state.tag.trim() ? `, with "${state.tag.trim()}" underneath` : ''}${state.color2 >= 0 && (state.tag.trim() || (state.roof && !state.photo)) ? `, roofline and small line in ${COLORS[state.color2][0].toLowerCase()}` : ''}`;
     const place = state.photo ? ' on a photo of my building' : '';
-    const msg = state.logo ? `Hi Scotty, I turned my logo into a sign${place} on your website: ${style}${state.style === 'face' ? '' : ` in ${color}`}. I'll send the picture next. Can I get a quote?`
-      : `Hi Scotty, I made a sign idea${place} on your website: ${name ? `"${name}", ` : ''}${style} in ${color}, ${FONTS[state.font][0].toLowerCase()} lettering${state.roof && !state.photo ? ', with roofline lighting' : ''}. Can I get a quote?`;
+    const msg = state.logo ? `Hi Scotty, I turned my logo into a sign${place} on your website: ${style}${state.style === 'face' ? '' : ` in ${color}`}${extra}. I'll send the picture next. Can I get a quote?`
+      : `Hi Scotty, I made a sign idea${place} on your website: ${name ? `"${name}", ` : ''}${style} in ${color}, ${FONTS[state.font][0].toLowerCase()} lettering${state.roof && !state.photo ? ', roofline lighting' : ''}${extra}. Can I get a quote?`;
     const full = state.logo || state.photo ? msg : `${msg}\n\nSee it here: ${link()}`;
     $('send').href = MOBILE ? `sms:${PHONE}?&body=${encodeURIComponent(full)}` : `mailto:scottybleds@gmail.com?subject=${encodeURIComponent('Sign idea' + (name ? ': ' + name : ''))}&body=${encodeURIComponent(full.replace(/\n/g, '\r\n'))}`;
     if (touched && MOBILE) $('bartext').href = $('send').href;
@@ -301,6 +357,21 @@
   radios('styles', STYLES, x => `<span>${x[1]}</span>`);
   radios('fonts', FONTS, x => `<span>${x[0]}</span>`);
   radios('colors', COLORS, x => `<span class="dot" style="--c:${x[1]}" title="${x[0]}"><i>${x[0]}</i></span>`);
+  radios('walls', WALLS, x => `<span>${x}</span>`);
+  radios('colors2', [['Match', '']].concat(COLORS), x => x[1] ? `<span class="dot" style="--c:${x[1]}" title="${x[0]}"><i>${x[0]}</i></span>` : '<span class="match">Match</span>');
+  $('walls').onchange = e => { state.wall = +e.target.value; buildWall(); update(); };
+  $('colors2').onchange = e => { state.color2 = e.target.value - 1; update(); };
+  $('tag').oninput = e => { state.tag = e.target.value; update(); };
+  let last = -1;
+  $('surprise').onclick = async () => {
+    // Pairs that look good together: style, color, second color, lettering, wall
+    const looks = [[0, 7, 4, 1, 0], [1, 3, 1, 0, 1], [2, 2, -1, 3, 2], [0, 4, 7, 2, 3], [1, 0, 3, 3, 0], [2, 4, 3, 1, 1], [0, 6, 2, 0, 1], [1, 2, 0, 1, 3], [2, 5, 4, 0, 2], [0, 1, 4, 3, 3]];
+    let i; do i = Math.random() * looks.length | 0; while (i === last); last = i;
+    const [s, color, color2, font, wallNo] = looks[i];
+    Object.assign(state, { style: STYLES[s][0], color, color2, font, wall: wallNo, roof: !state.photo || state.roof, on: true });
+    $('roof').checked = state.roof; $('power').setAttribute('aria-pressed', true); touched = true;
+    showState(); await loadFont(); buildWall(); power = 0; update(); animatePower();
+  };
   $('styles').onchange = e => { state.style = STYLES[e.target.value][0]; update(); };
   $('colors').onchange = e => { state.color = +e.target.value; update(); };
   $('fonts').onchange = async e => { state.font = +e.target.value; await loadFont(); update(); };
@@ -367,7 +438,7 @@
   function mode() {
     state.solid = state.logo && outside(state.logo);
     $('fonts').parentElement.disabled = !!state.logo;
-    $('sizer').hidden = !state.photo; $('roofwrap').hidden = !!state.photo;
+    $('sizer').hidden = !state.photo; $('roofwrap').hidden = $('walls').parentElement.hidden = !!state.photo;
     $('reset').hidden = !state.photo && !state.logo;
     canvas.classList.toggle('drag', !!state.photo);
     buildWall(); update();
@@ -423,7 +494,7 @@
     canvas.width = W * S; canvas.height = H * S; version++; buildWall(); draw();
   }
   // Browsers may restore typed text after going back
-  state.text = $('name').value; state.roof = $('roof').checked;
+  state.text = $('name').value; state.tag = $('tag').value; state.roof = $('roof').checked;
   readLink();
   addEventListener('hashchange', async () => { if (readLink()) { await loadFont(); mode(); } });
   update();
