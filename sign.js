@@ -353,8 +353,11 @@
     raf = requestAnimationFrame(step);
   }
 
-  // A link that reopens this exact design. It sits after the #, so it is never sent to a server.
-  const link = () => `${new URL('design.html', location.href.split('#')[0])}#${new URLSearchParams({ sign: state.text.trim(), style: state.style, color: state.color, font: state.font, roof: +state.roof, line: state.tag.trim(), color2: state.color2, wall: state.wall })}`;
+  // A link that reopens this exact design. It sits after the #, so it is never sent to a server. Whatever readLink would assume anyway is left out, to keep it short in a text
+  const link = () => {
+    const usual = { sign: '', color: 0, font: 0, roof: 1, line: '', color2: -1, wall: 0 }, now = { sign: state.text.trim(), style: state.style, color: state.color, font: state.font, roof: +state.roof, line: state.tag.trim(), color2: state.color2, wall: state.wall };
+    return `${new URL('design.html', location.href.split('#')[0])}#${new URLSearchParams(Object.entries(now).filter(([k, v]) => v !== usual[k]))}`;
+  };
   function readLink() {
     const q = new URLSearchParams(location.hash.slice(1));
     if (!q.has('sign') && !q.has('style')) return false;
@@ -376,10 +379,12 @@
     version++;
     const name = state.text.trim(), color = COLORS[state.color][0].toLowerCase();
     const style = STYLES.find(s => s[0] === state.style)[1].replace(/^[LH](?=[a-z])/, c => c.toLowerCase());
-    const extra = `${state.tag.trim() ? `, with "${state.tag.trim()}" underneath` : ''}${state.color2 >= 0 && (state.tag.trim() || (state.roof && !state.photo)) ? `, roofline and small line in ${COLORS[state.color2][0].toLowerCase()}` : ''}`;
+    const also = [state.roof && !state.photo && 'roofline', state.tag.trim() && 'small line'].filter(Boolean).join(' and ');
+    const extra = `${state.tag.trim() ? `, with "${state.tag.trim()}" underneath` : ''}${state.color2 >= 0 && also ? `, ${also} in ${COLORS[state.color2][0].toLowerCase()}` : ''}`;
     const place = state.photo ? ' on a photo of my building' : '';
-    const msg = state.logo ? `Hi Scotty, I turned my logo into a sign${place} on your website: ${style} in ${state.brand ? 'my logo\'s colors' : color}${extra}. I'll send the picture next. Can I get a quote?`
-      : `Hi Scotty, I made a sign idea${place} on your website: ${name ? `"${name}", ` : ''}${style} in ${color}, ${FONTS[state.font][0].toLowerCase()} lettering${state.roof && !state.photo ? ', roofline lighting' : ''}${extra}. Can I get a quote?`;
+    const words = state.logo ? `${style} in ${state.brand ? 'my logo\'s colors' : color}${extra}` : `${name ? `"${name}", ` : ''}${style} in ${color}, ${FONTS[state.font][0].toLowerCase()} lettering${state.roof && !state.photo ? ', roofline lighting' : ''}${extra}`;
+    const msg = state.logo ? `Hi Scotty, I turned my logo into a sign${place} on your website: ${words}. I'll send the picture next. Can I get a quote?`
+      : `Hi Scotty, I made a sign idea${place} on your website: ${words}. Can I get a quote?`;
     const full = state.logo || state.photo ? msg : `${msg}\n\nSee it here: ${link()}`;
     $('send').href = MOBILE ? `sms:${PHONE}?&body=${encodeURIComponent(full)}` : `mailto:scottybleds@gmail.com?subject=${encodeURIComponent('Sign idea' + (name ? ': ' + name : ''))}&body=${encodeURIComponent(full.replace(/\n/g, '\r\n'))}`;
     if (touched && MOBILE) $('bartext').href = $('send').href;
@@ -387,7 +392,7 @@
     // The drawn buildings and the name in lights around the site wear the same color
     const glow = COLORS[state.color2 < 0 ? state.color : state.color2][1]; document.documentElement.style.setProperty('--lc', glow);
     // The contact form offers to include the design
-    if (touched) try { sessionStorage.setItem('glow', glow); sessionStorage.setItem('design', state.logo || state.photo ? '' : link()); } catch {}
+    if (touched) try { sessionStorage.setItem('glow', glow); sessionStorage.setItem('design', state.logo ? `my logo as a sign, ${words}.` : `${words}.${state.photo ? '' : ` ${link()}`}`); } catch {}
     canvas.setAttribute('aria-label', state.logo ? `Preview of your logo as a lit sign${place}` : `Preview of a sign reading ${name || SAMPLE}, ${style} in ${color}${state.photo ? ' on your building' : state.roof ? ' with matching roofline lighting' : ''}, ${state.on ? 'lit at night' : 'switched off'}`);
     redraw();
   }
