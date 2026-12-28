@@ -4,6 +4,11 @@
   const $ = id => document.getElementById(id);
   const canvas = $('scene'), ctx = canvas.getContext('2d');
   const PHONE = '+14194813567';
+  // Computers rarely handle text links, so they get email instead
+  const MOBILE = /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  // Browsers inside apps like Messenger usually block downloads
+  const IN_APP = /FBAN|FBAV|FB_IAB|Messenger|Instagram|; wv\)/i.test(navigator.userAgent);
+  let touched = false;
 
   const COLORS = [
     ['Red', '#ff2b1c'], ['Orange', '#ff7414'], ['Warm white', '#ffcf8f'], ['White', '#e6eeff'],
@@ -40,7 +45,7 @@
     const plank = Math.max(34, W / 30);
     for (let x = 0; x < W; x += plank) {
       const v = 128 + rnd() * 26;
-      g.fillStyle = `rgb(${v + 6},${v},${v - 4})`; g.fillRect(x, 0, plank + 1, H);
+      g.fillStyle = `rgb(${v},${v},${v + 2})`; g.fillRect(x, 0, plank + 1, H);
       for (let i = 0; i < 26; i++) {
         g.fillStyle = `rgba(${rnd() > .5 ? '255,255,255' : '0,0,0'},${rnd() * .07})`;
         g.fillRect(x + rnd() * plank, rnd() * H, 1 + rnd() * 1.6, 40 + rnd() * H * .5);
@@ -98,7 +103,7 @@
     const color = COLORS[state.color][1], hot = mix(color, '#ffffff', .72), own = !!state.photo, logo = state.logo;
     const roofY = own ? 0 : H * .12, groundY = own ? H : H * .87, roof_ = state.roof && !own;
     const cx = own ? state.px * W : W / 2, cy = own ? state.py * H : (roofY + 8 + groundY) / 2;
-    const maxW = own ? W * .5 * state.size : W * (W < 600 ? .84 : .7), maxH = own ? H * .42 * state.size : (groundY - roofY) * .66;
+    const maxW = own ? W * .5 * state.size : W * (W < 600 ? .84 : .7), maxH = own ? H * .42 * state.size : (groundY - roofY) * (W < 600 ? .58 : .66);
     const L = logo ? null : layout(cx, cy, maxW, maxH);
     if (logo) { const k = Math.min(maxW / logo.width, maxH / logo.height); box = [cx - logo.width * k / 2, cy - logo.height * k / 2, logo.width * k, logo.height * k]; }
     const em = logo ? Math.min(box[3], box[2] * .7) * .55 : L.size, tube = Math.max(2.4, em * .052);
@@ -107,9 +112,9 @@
     const gap = em * .05, tints = {};
     // The logo's silhouette in one colour, grown outward by r
     const grow = (g, r, col) => {
-      if (!tints[col]) { const c = tints[col] = make(box[2] * S, box[3] * S), q = c.getContext('2d'); q.drawImage(logo, 0, 0, c.width, c.height); q.globalCompositeOperation = 'source-in'; q.fillStyle = col; q.fillRect(0, 0, c.width, c.height); }
+      if (!tints[col]) { const c = tints[col] = make(box[2] * S, box[3] * S), q = c.getContext('2d'); q.drawImage(state.style === 'outline' ? state.solid : logo, 0, 0, c.width, c.height); q.globalCompositeOperation = 'source-in'; q.fillStyle = col; q.fillRect(0, 0, c.width, c.height); }
       if (r <= 0) { g.drawImage(tints[col], ...box); return; }
-      const steps = Math.max(12, Math.min(40, Math.round(r * 2.5)));
+      const steps = Math.max(12, Math.min(72, Math.round(r * 3)));
       for (let i = 0; i < steps; i++) { const a = i / steps * Math.PI * 2; g.drawImage(tints[col], box[0] + Math.cos(a) * r, box[1] + Math.sin(a) * r, box[2], box[3]); }
       g.drawImage(tints[col], ...box);
     };
@@ -128,7 +133,8 @@
     const glow = make(W, H), e = glow.getContext('2d');
     e.globalAlpha = power; e.drawImage(lit, 0, 0, W, H);
     if (roof_) { e.fillStyle = color; e.fillRect(0, roofY - 2, W, 5); }
-    const spill = bloom(glow, [0, .06, .16, .36, .7, 1.2, 1.7]);
+    // Bigger scenes need wider light to fill the wall the same way
+    const spill = bloom(glow, W > 800 ? [0, .06, .14, .32, .7, 1.6, 3, 4] : [0, .06, .16, .36, .7, 1.2, 1.7]);
 
     // Light on the wall, then the wall's own surface multiplied in
     const light = make(W, H), l = light.getContext('2d');
@@ -137,7 +143,7 @@
     amb.addColorStop(0, own ? tone(205 * n, 212 * n, 255 * n) : '#2a2c39'); amb.addColorStop(1, own ? tone(190 * n, 195 * n, 235 * n) : '#1a1b24');
     l.fillStyle = amb; l.fillRect(0, 0, W, H);
     l.globalCompositeOperation = 'lighter';
-    const gain = logo && state.style === 'face' ? 1 : state.style === 'face' ? 1 : 2;
+    const gain = logo && state.style === 'face' ? 1 : state.style === 'face' || (state.style === 'halo' && W > 800) ? 1 : 2;
     // Cap each channel at the LED colour so strong light stays the right hue instead of drifting to yellow
     const cast = make(W, H), k = cast.getContext('2d');
     k.fillStyle = '#000'; k.fillRect(0, 0, W, H); k.globalCompositeOperation = 'lighter';
@@ -247,13 +253,29 @@
     raf = requestAnimationFrame(step);
   }
 
+  // A link that reopens this exact design. It sits after the #, so it is never sent to a server.
+  const link = () => `${location.origin}${location.pathname}#${new URLSearchParams({ sign: state.text.trim(), style: state.style, color: state.color, font: state.font, roof: +state.roof })}`;
+  function readLink() {
+    const q = new URLSearchParams(location.hash.slice(1));
+    if (!q.has('sign')) return false;
+    const num = (k, list) => Math.max(0, Math.min(list.length - 1, parseInt(q.get(k)) || 0));
+    const s = Math.max(0, STYLES.findIndex(x => x[0] === q.get('style')));
+    Object.assign(state, { text: q.get('sign').slice(0, 28), style: STYLES[s][0], color: num('color', COLORS), font: num('font', FONTS), roof: q.get('roof') !== '0', logo: null, photo: null });
+    $('name').value = state.text; $('roof').checked = state.roof;
+    $(`styles-${s}`).checked = $(`colors-${state.color}`).checked = $(`fonts-${state.font}`).checked = true;
+    return true;
+  }
+
   function update() {
     const name = state.text.trim(), color = COLORS[state.color][0].toLowerCase();
-    const style = STYLES.find(s => s[0] === state.style)[1].toLowerCase();
+    const style = STYLES.find(s => s[0] === state.style)[1].replace(/^[LH](?=[a-z])/, c => c.toLowerCase());
     const place = state.photo ? ' on a photo of my building' : '';
     const msg = state.logo ? `Hi Scotty, I turned my logo into a sign${place} on your website: ${style}${state.style === 'face' ? '' : ` in ${color}`}. I'll send the picture next. Can I get a quote?`
       : `Hi Scotty, I made a sign idea${place} on your website: ${name ? `"${name}", ` : ''}${style} in ${color}, ${FONTS[state.font][0].toLowerCase()} lettering${state.roof && !state.photo ? ', with roofline lighting' : ''}. Can I get a quote?`;
-    $('send').href = `sms:${PHONE}?&body=${encodeURIComponent(msg)}`;
+    const full = state.logo || state.photo ? msg : `${msg}\n\nSee it here: ${link()}`;
+    $('send').href = MOBILE ? `sms:${PHONE}?&body=${encodeURIComponent(full)}` : `mailto:scottybleds@gmail.com?subject=${encodeURIComponent('Sign idea' + (name ? ': ' + name : ''))}&body=${encodeURIComponent(full.replace(/\n/g, '\r\n'))}`;
+    if (touched && MOBILE) $('bartext').href = $('send').href;
+    $('copy').hidden = !!(state.logo || state.photo);
     canvas.setAttribute('aria-label', state.logo ? `Preview of your logo as a lit sign${place}` : `Preview of a sign reading ${name || 'Your Name'}, ${style} in ${color}${state.photo ? ' on your building' : state.roof ? ' with matching roofline lighting' : ''}, ${state.on ? 'lit at night' : 'switched off'}`);
     draw();
   }
@@ -280,9 +302,10 @@
       try { await navigator.share({ files: [new File([b], 'my-sign-idea.png', { type: 'image/png' })] }); return; }
       catch (e) { if (e.name === 'AbortError') return; }
     }
+    if (IN_APP) { $('keep').querySelector('img').src = canvas.toDataURL('image/jpeg', .92); $('keep').showModal(); return; }
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(b), download: 'my-sign-idea.png' });
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    say('Picture saved. Attach it to your text to Scotty.');
+    say(`Picture saved. Attach it to your ${MOBILE ? 'text' : 'email'} to Scotty.`);
   }, 'image/png');
 
   // Pictures stay on the visitor's device: they are only drawn on this page
@@ -316,7 +339,18 @@
     g.putImageData(im, 0, 0);
     const o = make(x1 - x0 + 1, y1 - y0 + 1); o.getContext('2d').drawImage(c, -x0, -y0); return o;
   }
+  // The logo's outside shape with inner gaps filled, so the LED runs around it instead of through it
+  function outside(c) {
+    const o = make(c.width + 2, c.height + 2), g = o.getContext('2d'), w = o.width, h = o.height; g.drawImage(c, 1, 1);
+    const im = g.getImageData(0, 0, w, h), d = im.data, seen = new Uint8Array(w * h), q = [0]; seen[0] = 1;
+    const visit = p => { if (!seen[p] && d[p * 4 + 3] < 90) { seen[p] = 1; q.push(p); } };
+    while (q.length) { const p = q.pop(), x = p % w; if (x) visit(p - 1); if (x < w - 1) visit(p + 1); if (p >= w) visit(p - w); if (p < w * (h - 1)) visit(p + w); }
+    for (let p = 0; p < w * h; p++) if (!seen[p]) d[p * 4 + 3] = 255;
+    g.putImageData(im, 0, 0);
+    const out = make(c.width, c.height); out.getContext('2d').drawImage(o, -1, -1); return out;
+  }
   function mode() {
+    state.solid = state.logo && outside(state.logo);
     $('fonts').parentElement.disabled = !!state.logo;
     $('sizer').hidden = !state.photo; $('roofwrap').hidden = !!state.photo;
     $('reset').hidden = !state.photo && !state.logo;
@@ -325,7 +359,7 @@
   }
   const pick = (id, fn) => { $(id).onchange = async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    try { await fn(f); mode(); } catch { say('That file would not open. Try a JPG or PNG.'); }
+    try { await fn(f); touched = true; mode(); if (scrollY > innerHeight) $('top').scrollIntoView(); } catch { say('That file would not open. Try a JPG or PNG.'); }
   }; };
   pick('logo', async f => { const l = cutOut(await readImage(f, 700)); if (!l) throw 0; state.logo = l; say('Your logo is a sign. It stays on your device until you send it.'); });
   pick('photo', async f => { state.photo = await readImage(f, 1800); say('Drag the sign into place. Your photo stays on your device.'); });
@@ -345,6 +379,27 @@
     $('top').scrollIntoView(); $('name').focus({ preventScroll: true });
   });
 
+  $('addlogo').onclick = () => $('logo').click();
+  $('mine').onclick = async () => {
+    try {
+      state.logo = cutOut(await readImage(await (await fetch('images/logo-s.webp')).blob(), 700)); state.photo = null;
+      say('That is my logo. Now add yours.'); mode(); $('top').scrollIntoView();
+    } catch { $('top').scrollIntoView(); }
+  };
+  $('copy').onclick = async () => {
+    try { await navigator.clipboard.writeText(link()); say('Link copied. Anyone who opens it sees this sign.'); }
+    catch { history.replaceState(null, '', link()); say('Copy the address at the top of your browser to share this sign.'); }
+  };
+  document.querySelector('.panel').addEventListener('input', () => { touched = true; update(); });
+  document.querySelector('#compare input').oninput = e => $('compare').style.setProperty('--x', e.target.value + '%');
+  if (!MOBILE) {
+    $('send').textContent = 'Email Scotty this idea'; $('textme').hidden = true;
+    document.querySelectorAll('[data-mail]').forEach(a => { a.textContent = a.dataset.mail; a.href = 'mailto:scottybleds@gmail.com?subject=Quote%20request'; });
+  }
+  const menu = document.querySelector('.menu');
+  document.addEventListener('click', e => { if (menu.open && (e.target.closest('.menu a') || !e.target.closest('.menu'))) menu.open = false; });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
+
   const loadFont = () => Promise.race([document.fonts.load(FONTS[state.font][1]).catch(() => {}), new Promise(r => setTimeout(r, 2500))]);
   function resize() {
     const r = canvas.getBoundingClientRect();
@@ -354,6 +409,8 @@
   }
   // Browsers may restore typed text after going back
   state.text = $('name').value; state.roof = $('roof').checked;
+  readLink();
+  addEventListener('hashchange', async () => { if (readLink()) { await loadFont(); mode(); } });
   new ResizeObserver(resize).observe(canvas); resize(); update();
   loadFont().then(() => { update(); animatePower(); });
 })();
