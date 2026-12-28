@@ -85,6 +85,7 @@ header .btn{min-height:44px;padding:6px 18px;font-size:16px}.tel{font-weight:600
 .panel label[for],.panel legend{display:block;font-weight:600;font-size:15px;margin-bottom:7px}
 #name,#tag{width:100%;height:48px;padding:6px 14px;border:2px solid #fff;border-radius:4px;background:#fff;color:#0b0a0b;font-weight:600;font-size:19px}
 .seg{min-height:48px;display:flex;background:#2b2728;border-radius:4px;padding:3px}
+@media(min-width:701px){#styles{min-width:396px}#colors{min-width:302px}#colors2{min-width:372px}}
 .seg label,.dots label{position:relative;cursor:pointer}
 .seg input,.dots input,.roof input,.chips input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .seg span{display:flex;align-items:center;justify-content:center;min-height:42px;padding:4px 12px;border-radius:6px;font-weight:500;font-size:16px;white-space:nowrap}
@@ -206,7 +207,7 @@ footer{padding-block:44px;border-top:1px solid var(--hair)}footer .in{display:gr
 .lost{min-height:100vh;display:grid;align-content:center;justify-items:start;gap:20px}.lost img{width:150px;margin-bottom:12px}
 /* Pictures brighten as they scroll in, where the browser supports it */
 @supports(animation-timeline:view()){@media(prefers-reduced-motion:no-preference){
-.pic img{animation:brighten linear both;animation-timeline:view();animation-range:entry 0% cover 22%}@keyframes brighten{from{filter:brightness(.25)}to{filter:none}}}}
+.pic img{animation:brighten linear both;animation-timeline:view();animation-range:entry 0% cover 22%}@keyframes brighten{from{opacity:.25}}}}
 @media(max-width:1330px){.panel{grid-template-columns:1fr auto}.walls{grid-column:1/-1}.acts{grid-column:1/-1;justify-content:flex-start}}
 @media(max-width:1279px){.hero .in{grid-template-columns:1fr}.ctl{top:auto;bottom:clamp(26px,3vw,46px);height:auto;font-size:0}}
 @media(min-width:701px) and (max-width:1279px) and (orientation:landscape),(min-width:1280px) and (max-height:760px){.show{--up:15cqh}.show::after{background:linear-gradient(#0a090b00 40%,#0a090b80 58%,#0a090bdb 74%,#0a090b 83%)}}
@@ -227,7 +228,7 @@ footer{padding-block:44px;border-top:1px solid var(--hair)}footer .in{display:gr
 .head,.intro{grid-template-columns:1fr}.intro .go{justify-self:start}.styles .seg{display:grid;grid-template-columns:1fr 1fr}.walls{grid-column:auto}.panel,.make .panel{grid-template-columns:minmax(0,1fr);gap:16px;padding-top:16px}
 #scene,.make #scene{height:clamp(230px,36vh,330px)}
 .seg label{flex:1}.seg span{padding:4px 4px;font-size:15px}.dots{justify-content:space-between}#colors{flex-wrap:wrap}#colors label{flex:1 1 30px}#colors .dot{width:auto}#colors #brand{flex:1 0 100%}#brand .match{justify-content:center;height:42px;margin:0 0 4px}
-.acts{flex-direction:column;align-items:stretch}.tools .acts{margin:0;width:100%;display:grid;grid-template-columns:1fr 1fr}.acts #send,.acts #save:has(+[hidden]),.make .acts>*{grid-column:1/-1}.make .acts .link{justify-self:start}.make #styles{min-height:90px}.acts .btn{padding-inline:10px}.tools .roof{width:100%}.file{flex:1}#sizer{width:100%}#size{flex:1}.kinds{gap:26px 12px}.kinds h3{font-size:19px}.kinds p{font-size:16px;line-height:1.5}.more,.ask1{grid-template-columns:1fr}
+.acts{flex-direction:column;align-items:stretch}.tools .acts{margin:0;width:100%;display:grid;grid-template-columns:1fr 1fr}.acts #send,.acts #save:has(+[hidden]),.make .acts>*{grid-column:1/-1}.make .acts .link{justify-self:start}#styles{min-height:90px}.acts .btn{padding-inline:10px}.tools .roof{width:100%}.file{flex:1}#sizer{width:100%}#size{flex:1}.kinds{gap:26px 12px}.kinds h3{font-size:19px}.kinds p{font-size:16px;line-height:1.5}.more,.ask1{grid-template-columns:1fr}
 /* Photos run edge to edge on phones */
 .collage,.mix,.col{gap:20px 4px}.collage,.pics,.kinds{margin-inline:calc(var(--side)*-1)}.pic{border-radius:0}.collage{flex-flow:row wrap;align-items:flex-start}.mix,.col{display:contents}.mix .shot{order:var(--o);flex:0 0 calc((100% - var(--k)*4px)*var(--p));width:auto}.cap{padding:9px var(--side) 0;font-size:15px}.cap b{font-size:16px}
 .kinds h3,.kinds p,.kinds .link{margin-inline:var(--side) 6px}.kinds{gap:26px 4px}
