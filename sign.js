@@ -14,7 +14,9 @@
     ['Red', '#ff2b1c'], ['Orange', '#ff7414'], ['Warm white', '#ffcf8f'], ['White', '#e6eeff'],
     ['Ice blue', '#35cfff'], ['Blue', '#2f55ff'], ['Green', '#27f05a'], ['Pink', '#ff3d9a']
   ];
-  const STYLES = [['outline', 'LED outline'], ['face', 'Lit letters'], ['halo', 'Halo glow']];
+  // What the LED line itself looks like up close: nearly white, warmer for red and orange
+  const HOT = ['#ffc65c', '#ffdc7a', '#fff3dc', '#ffffff', '#e4fbff', '#c3d0ff', '#dcffe2', '#ffdcee'];
+  const STYLES = [['outline', 'LED outline'], ['panel', 'Lit panel'], ['face', 'Lit letters'], ['halo', 'Halo glow']];
   const FONTS = [
     ['Block', '400 100px "Russo One"'], ['Script', '400 100px Pacifico'],
     ['Round', '700 100px Fredoka'], ['Classic', '400 100px "Alfa Slab One"']
@@ -127,20 +129,20 @@
   let version = 0;
   function draw() {
     if (!W) return;
-    const color = COLORS[state.color][1], hot = mix(color, '#ffffff', .72), second = state.color2 < 0 ? color : COLORS[state.color2][1], own = !!state.photo, logo = state.logo;
+    const color = COLORS[state.color][1], hot = HOT[state.color], traced = state.style === 'outline' || state.style === 'panel', second = state.color2 < 0 ? color : COLORS[state.color2][1], own = !!state.photo, logo = state.logo;
     const roofY = own ? 0 : H * .12, groundY = own ? H : H * .87, roof_ = state.roof && !own;
     const cx = own ? state.px * W : W / 2, cy = own ? state.py * H : (roofY + 8 + groundY) / 2;
     const maxW = own ? W * .5 * state.size : W * (W < 600 ? .84 : .7), room = own ? H * .42 * state.size : (groundY - roofY) * (W < 600 ? .58 : .66);
     const small = state.tag.trim(), maxH = small ? room * .72 : room;
     const L = logo ? null : layout(cx, cy, maxW, maxH);
     if (logo) { const k = Math.min(maxW / logo.width, maxH / logo.height); box = [cx - logo.width * k / 2, cy - logo.height * k / 2, logo.width * k, logo.height * k]; }
-    const em = logo ? Math.min(box[3], box[2] * .7) * .55 : L.size, tube = Math.max(2.4, em * .052);
+    const em = logo ? Math.min(box[3], box[2] * .7) * .55 : L.size, tube = Math.max(1.7, em * .03), edge = em * .125;
     // The small line sits under the name or logo, as solid lit letters
     let tag = null;
     if (small) {
       const f = z => `700 ${z}px Saira, Arial, sans-serif`; ctx.font = f(100);
       const z = Math.min(room * .23, maxW * .94 / ctx.measureText(small).width * 100), tall = logo ? box[3] : L.tall;
-      const pad = em * (state.style === 'outline' ? .2 : .1) + z * .3, lift = (z * .72 + pad) / 2;
+      const pad = em * (traced ? .2 : .1) + z * .3, lift = (z * .72 + pad) / 2;
       if (logo) box[1] -= lift; else L.rows.forEach(r => { r[2] -= lift; });
       tag = { z, y: cy - lift + tall / 2 + pad + z * .72, paint: (g, x = 0, y = 0) => { g.font = f(z); g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round'; g.fillText(small, cx + x, tag.y + y); } };
     }
@@ -149,7 +151,7 @@
     const gap = em * .05, tints = {};
     // The logo's silhouette in one colour, grown outward by r
     const grow = (g, r, col) => {
-      if (!tints[col]) { const c = tints[col] = make(box[2] * S, box[3] * S), q = c.getContext('2d'); q.drawImage(state.style === 'outline' ? state.solid : logo, 0, 0, c.width, c.height); q.globalCompositeOperation = 'source-in'; q.fillStyle = col; q.fillRect(0, 0, c.width, c.height); }
+      if (!tints[col]) { const c = tints[col] = make(box[2] * S, box[3] * S), q = c.getContext('2d'); q.drawImage(traced ? state.solid : logo, 0, 0, c.width, c.height); q.globalCompositeOperation = 'source-in'; q.fillStyle = col; q.fillRect(0, 0, c.width, c.height); }
       if (r <= 0) { g.drawImage(tints[col], ...box); return; }
       const steps = Math.max(12, Math.min(72, Math.round(r * 3)));
       for (let i = 0; i < steps; i++) { const a = i / steps * Math.PI * 2; g.drawImage(tints[col], box[0] + Math.cos(a) * r, box[1] + Math.sin(a) * r, box[2], box[3]); }
@@ -163,7 +165,7 @@
       each(g, (t, x, y) => g.fillText(t, x, y));
       if (a > 0) { g.lineWidth = a * 2; each(g, (t, x, y) => g.strokeText(t, x, y)); }
     });
-    const lit = logo && state.style === 'face' ? layer(g => { g.imageSmoothingQuality = 'high'; g.drawImage(logo, ...box); }) : logo && state.style === 'outline' ? ring(gap, gap + tube, color) : state.style === 'outline' ? ring(0, tube, color) : state.style === 'halo' ? ring(0, em * .075, color)
+    const lit = logo && state.style === 'face' ? layer(g => { g.imageSmoothingQuality = 'high'; g.drawImage(logo, ...box); }) : logo && traced ? ring(gap, gap + tube, color) : traced ? ring(0, tube, color) : state.style === 'halo' ? ring(0, em * .075, color)
       : layer(g => { g.fillStyle = color; each(g, (t, x, y) => g.fillText(t, x, y)); });
 
     // Everything that gives off light
@@ -181,7 +183,7 @@
     amb.addColorStop(0, own ? tone(205 * n, 212 * n, 255 * n) : ['#2a2c39', '#4b4a58', '#4a4d60', '#454956'][state.wall]); amb.addColorStop(1, own ? tone(190 * n, 195 * n, 235 * n) : ['#1a1b24', '#2c2b35', '#2b2d3a', '#292b35'][state.wall]);
     l.fillStyle = amb; l.fillRect(0, 0, W, H);
     l.globalCompositeOperation = 'lighter';
-    const gain = logo && state.style === 'face' ? 1 : state.style === 'face' || (state.style === 'halo' && W > 800) ? 1 : 2;
+    const gain = logo && state.style === 'face' ? 1 : state.style === 'face' || (state.style === 'halo' && W > 800) ? 1 : 2, boost = state.style === 'panel' ? 1 : 0;
     // Cap each channel at the LED colour so strong light stays the right hue instead of drifting to yellow
     const cast = (src, cap, times) => {
       const c = make(W, H), k = c.getContext('2d'), spill = wide(src);
@@ -190,7 +192,7 @@
       if (cap) { k.globalCompositeOperation = 'darken'; k.fillStyle = cap; k.fillRect(0, 0, W, H); }
       l.drawImage(c, 0, 0);
     };
-    cast(glow, logo && state.style === 'face' ? null : color, gain);
+    cast(glow, logo && state.style === 'face' ? null : color, gain + boost);
     if (second !== color && (roof_ || tag)) { const o = make(W, H); extras(o.getContext('2d')); cast(o, second, 2); }
 
     ctx.setTransform(S, 0, 0, S, 0, 0);
@@ -220,17 +222,36 @@
     const add = (img, a) => { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a; ctx.drawImage(img, 0, 0, W, H); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; };
     const near = bloom(glow, [0, .3, .3, .22, .12]);
 
-    if (logo) {
+    // Built the way Scotty builds them: one panel cut to the outline, a thin LED line on the edge of the letters,
+    // and colour that bleeds across the panel and fades toward the middle of each letter
+    const tracedSign = () => {
+      const put = (c, a = 1) => { ctx.globalAlpha = a; ctx.drawImage(c, 0, 0, W, H); ctx.globalAlpha = 1; };
+      const out = (logo ? gap + tube : 0) + edge, inner = logo ? gap : 0;
+      const plate = (r, col, dx = 0, dy = 0) => layer(g => {
+        g.translate(dx, dy);
+        if (logo) { grow(g, r, col); return; }
+        g.strokeStyle = g.fillStyle = col; g.lineWidth = r * 2; each(g, (t, x, y) => { g.strokeText(t, x, y); g.fillText(t, x, y); });
+      });
+      const letters = col => layer(g => { if (logo) { grow(g, 0, col); return; } g.fillStyle = col; each(g, (t, x, y) => g.fillText(t, x, y)); });
+      put(bloom(plate(out, '#000000', em * .03, em * .06), [0, .3, .5, .3]), .8);
+      put(plate(out, '#1b1819', em * .012, em * .028)); put(plate(out, mix(color, '#141213', .45), em * .012, em * .028), power);
+      const body = plate(out, '#0b090a'), panel = state.style === 'panel'; put(body);
+      if (panel) { put(plate(out, '#8b8786')); put(plate(out, mix(color, '#2a2729', .3)), power); }
+      const skin = (src, weights, a) => { const c = make(W * S, H * S), g = c.getContext('2d'); g.drawImage(bloom(src, weights), 0, 0, c.width, c.height); g.globalCompositeOperation = 'destination-in'; g.drawImage(body, 0, 0); add(c, a); };
+      const px = [0, .1, .22, .4, .6, .55, .3];
+      skin(lit, px, (panel ? .5 : 1) * power); if (!panel) skin(lit, px, .5 * power);
+      if (panel) { put(letters('#0d0b0d')); add(near, .1); }
+      if (logo) { ctx.globalAlpha = .5 + .5 * power; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(logo, ...box); ctx.globalAlpha = 1; }
+      const rim = Math.max(1, em * .009); put(ring(out - rim, out, color), .12 + .5 * power);
+      put(ring(inner, inner + tube, '#77716f')); put(lit, power); put(ring(inner + tube * .12, inner + tube * .88, hot), power);
+      add(near, .55);
+    };
+
+    if (traced) tracedSign();
+    else if (logo) {
       const art = a => { ctx.globalAlpha = a; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(logo, ...box); ctx.globalAlpha = 1; };
       const put = c => ctx.drawImage(c, 0, 0, W, H);
-      if (state.style === 'outline') {
-        // Panel cut to the logo's shape, with LED tracing the outside of it
-        put(layer(g => { g.translate(em * .012, em * .035); grow(g, gap + tube * 2.6, '#000000'); }));
-        put(layer(g => grow(g, gap + tube * 2.6, mix(color, '#2a2729', .8)))); put(layer(g => grow(g, gap + tube * 2.2, '#0d0b0d')));
-        art(.5 + .5 * power); put(ring(gap, gap + tube, '#77716f'));
-        ctx.globalAlpha = power; put(lit); put(ring(gap + tube * .3, gap + tube * .72, hot)); ctx.globalAlpha = 1;
-        add(near, .7);
-      } else if (state.style === 'face') {
+      if (state.style === 'face') {
         for (let d = em * .07; d > 0; d -= 1) put(layer(g => { g.translate(d * .35, d); grow(g, 1.5, '#0c0a0b'); }));
         art(1); ctx.globalAlpha = .55 * (1 - power); put(layer(g => grow(g, 0, '#2a2729'))); ctx.globalAlpha = 1;
         add(near, .5);
@@ -239,26 +260,17 @@
         put(layer(g => { g.translate(em * .012, em * .03); grow(g, 1, '#050405'); })); art(1);
         ctx.globalAlpha = .28; put(layer(g => grow(g, 0, '#0d0b0d'))); ctx.globalAlpha = 1;
       }
-    } else if (state.style === 'outline') {
-      // Backing panel cut to the shape of the name
-      ctx.lineWidth = em * .25;
-      ctx.strokeStyle = '#000000'; each(ctx, (t, x, y) => ctx.strokeText(t, x + em * .012, y + em * .03));
-      ctx.strokeStyle = mix(color, '#2a2729', .8); ctx.lineWidth = em * .235; each(ctx, (t, x, y) => ctx.strokeText(t, x, y));
-      ctx.strokeStyle = ctx.fillStyle = '#0d0b0d'; ctx.lineWidth = em * .22; each(ctx, (t, x, y) => { ctx.strokeText(t, x, y); ctx.fillText(t, x, y); });
-      ctx.fillStyle = mix('#0d0b0d', color, .04 + .2 * power); each(ctx, (t, x, y) => ctx.fillText(t, x, y));
-      ctx.drawImage(ring(0, tube, '#77716f'), 0, 0, W, H);
-      ctx.globalAlpha = power; ctx.drawImage(lit, 0, 0, W, H);
-      ctx.drawImage(ring(tube * .3, tube * .72, hot), 0, 0, W, H); ctx.globalAlpha = 1;
-      add(near, .8);
     } else if (state.style === 'face') {
       ctx.fillStyle = 'rgba(0,0,0,.5)'; each(ctx, (t, x, y) => ctx.fillText(t, x + em * .05, y + em * .11));
       shade(em * .065, '#0c0a0b');
       ctx.strokeStyle = '#080708'; ctx.lineWidth = em * .035; each(ctx, (t, x, y) => ctx.strokeText(t, x, y));
       ctx.fillStyle = '#8d8785'; each(ctx, (t, x, y) => ctx.fillText(t, x, y));
       const top = L.rows[0][2] - em * .8, f = ctx.createLinearGradient(0, top, 0, L.rows.at(-1)[2] + em * .1);
-      f.addColorStop(0, mix(color, '#ffffff', .42)); f.addColorStop(.55, mix(color, '#ffffff', .2)); f.addColorStop(1, color);
-      ctx.globalAlpha = power; ctx.fillStyle = f; each(ctx, (t, x, y) => ctx.fillText(t, x, y)); ctx.globalAlpha = 1;
-      add(near, .42);
+      f.addColorStop(0, mix(color, '#1a1718', .16)); f.addColorStop(1, mix(color, '#1a1718', .34));
+      ctx.globalAlpha = power; ctx.fillStyle = f; each(ctx, (t, x, y) => ctx.fillText(t, x, y));
+      const rimmed = (w, col) => layer(g => { g.strokeStyle = g.fillStyle = col; g.lineWidth = w * 2; each(g, (t, x, y) => g.strokeText(t, x, y)); g.globalCompositeOperation = 'destination-in'; const m = layer(q => { q.fillStyle = '#000'; each(q, (t, x, y) => q.fillText(t, x, y)); }); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(m, 0, 0); });
+      ctx.drawImage(rimmed(em * .03, hot), 0, 0, W, H); ctx.globalAlpha = 1;
+      add(near, .22);
     } else {
       add(near, .12); ctx.globalAlpha = .75 * power; ctx.drawImage(bloom(lit, [.3, .5, .2]), 0, 0, W, H); ctx.globalAlpha = 1;
       shade(em * .035, '#050405');
@@ -320,10 +332,10 @@
   const link = () => `${location.origin}${location.pathname}#${new URLSearchParams({ sign: state.text.trim(), style: state.style, color: state.color, font: state.font, roof: +state.roof, line: state.tag.trim(), color2: state.color2, wall: state.wall })}`;
   function readLink() {
     const q = new URLSearchParams(location.hash.slice(1));
-    if (!q.has('sign')) return false;
+    if (!q.has('sign') && !q.has('style')) return false;
     const num = (k, list) => Math.max(0, Math.min(list.length - 1, parseInt(q.get(k)) || 0));
     const s = Math.max(0, STYLES.findIndex(x => x[0] === q.get('style')));
-    Object.assign(state, { text: q.get('sign').slice(0, 28), style: STYLES[s][0], color: num('color', COLORS), font: num('font', FONTS), roof: q.get('roof') !== '0', tag: (q.get('line') || '').slice(0, 30), color2: q.has('color2') ? Math.max(-1, Math.min(COLORS.length - 1, parseInt(q.get('color2')) || 0)) : -1, wall: num('wall', WALLS), logo: null, photo: null });
+    Object.assign(state, { text: (q.get('sign') || '').slice(0, 28), style: STYLES[s][0], color: num('color', COLORS), font: num('font', FONTS), roof: q.get('roof') !== '0', tag: (q.get('line') || '').slice(0, 30), color2: q.has('color2') ? Math.max(-1, Math.min(COLORS.length - 1, parseInt(q.get('color2')) || 0)) : -1, wall: num('wall', WALLS), logo: null, photo: null });
     $('name').value = state.text; $('roof').checked = state.roof;
     showState();
     return true;
@@ -365,7 +377,7 @@
   let last = -1;
   $('surprise').onclick = async () => {
     // Pairs that look good together: style, color, second color, lettering, wall
-    const looks = [[0, 7, 4, 1, 0], [1, 3, 1, 0, 1], [2, 2, -1, 3, 2], [0, 4, 7, 2, 3], [1, 0, 3, 3, 0], [2, 4, 3, 1, 1], [0, 6, 2, 0, 1], [1, 2, 0, 1, 3], [2, 5, 4, 0, 2], [0, 1, 4, 3, 3]];
+    const looks = [[0, 7, 4, 1, 0], [1, 3, 1, 0, 0], [3, 2, -1, 3, 2], [0, 4, 7, 2, 3], [2, 0, 3, 3, 0], [3, 4, 3, 1, 1], [0, 6, 2, 0, 3], [1, 2, 0, 1, 1], [3, 5, 4, 0, 2], [0, 0, 2, 0, 0], [2, 3, 5, 0, 1]];
     let i; do i = Math.random() * looks.length | 0; while (i === last); last = i;
     const [s, color, color2, font, wallNo] = looks[i];
     Object.assign(state, { style: STYLES[s][0], color, color2, font, wall: wallNo, roof: !state.photo || state.roof, on: true });
@@ -459,12 +471,6 @@
   };
   canvas.onpointerdown = e => { if (state.photo) { canvas.setPointerCapture(e.pointerId); move(e); } };
   canvas.onpointermove = move;
-  document.querySelectorAll('[data-try]').forEach(b => b.onclick = () => {
-    const i = STYLES.findIndex(s => s[0] === b.dataset.try);
-    $(`styles-${i}`).checked = true; state.style = b.dataset.try; update();
-    $('design').scrollIntoView(); $('name').focus({ preventScroll: true });
-  });
-
   $('addlogo').onclick = () => $('logo').click();
   $('mine').onclick = async () => {
     try {
@@ -478,13 +484,7 @@
   };
   document.querySelector('.panel').addEventListener('input', () => { touched = true; update(); });
   document.querySelector('#compare input').oninput = e => $('compare').style.setProperty('--x', e.target.value + '%');
-  if (!MOBILE) {
-    $('send').textContent = 'Email Scotty this idea'; $('textme').hidden = true;
-    document.querySelectorAll('[data-mail]').forEach(a => { a.textContent = a.dataset.mail; a.href = 'mailto:scottybleds@gmail.com?subject=Quote%20request'; });
-  }
-  const menu = document.querySelector('.menu');
-  document.addEventListener('click', e => { if (menu.open && (e.target.closest('.menu a') || !e.target.closest('.menu'))) menu.open = false; });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
+  if (!MOBILE) $('send').textContent = 'Email Scotty this idea';
 
   const loadFont = () => Promise.race([document.fonts.load(FONTS[state.font][1]).catch(() => {}), new Promise(r => setTimeout(r, 2500))]);
   function resize() {

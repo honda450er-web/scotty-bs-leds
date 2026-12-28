@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://honda450er-web.github.io/scotty-bs-leds/sitemap.xml
