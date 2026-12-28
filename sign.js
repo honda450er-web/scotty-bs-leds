@@ -1,7 +1,8 @@
 // Live sign designer: draws a lit sign on a building at night.
 // The wall is shaded by the light the sign gives off, so colour, style and size all change the scene.
 (() => {
-  const $ = id => document.getElementById(id);
+  // The home page shows a shorter version of this tool. Controls it leaves out get a stand-in that is never seen
+  const spare = {}, $ = id => document.getElementById(id) || spare[id] || (() => { const i = document.createElement('input'); document.createElement('fieldset').append(i); return spare[id] = i; })();
   const canvas = $('scene'), ctx = canvas.getContext('2d');
   const PHONE = '+14194813567';
   // Computers rarely handle text links, so they get email instead
@@ -128,7 +129,7 @@
 
   let version = 0;
   function draw() {
-    if (!W) return;
+    if (!W || !wall) return;
     // With a logo, the LED can take the logo's own colours, shape by shape
     const logo = state.logo, brand = !!logo && state.brand, color = brand ? logo.main : COLORS[state.color][1], hot = brand ? mix(color, '#ffffff', .62) : HOT[state.color], tint = brand ? '' : color, traced = state.style === 'outline' || state.style === 'panel', second = state.color2 < 0 ? color : COLORS[state.color2][1], own = !!state.photo;
     const roofY = own ? 0 : H * .12, groundY = own ? H : H * .87, roof_ = state.roof && !own;
@@ -328,7 +329,7 @@
   }
 
   // A link that reopens this exact design. It sits after the #, so it is never sent to a server.
-  const link = () => `${location.origin}${location.pathname}#${new URLSearchParams({ sign: state.text.trim(), style: state.style, color: state.color, font: state.font, roof: +state.roof, line: state.tag.trim(), color2: state.color2, wall: state.wall })}`;
+  const link = () => `${new URL('design.html', location.href.split('#')[0])}#${new URLSearchParams({ sign: state.text.trim(), style: state.style, color: state.color, font: state.font, roof: +state.roof, line: state.tag.trim(), color2: state.color2, wall: state.wall })}`;
   function readLink() {
     const q = new URLSearchParams(location.hash.slice(1));
     if (!q.has('sign') && !q.has('style')) return false;
@@ -357,7 +358,9 @@
     const full = state.logo || state.photo ? msg : `${msg}\n\nSee it here: ${link()}`;
     $('send').href = MOBILE ? `sms:${PHONE}?&body=${encodeURIComponent(full)}` : `mailto:scottybleds@gmail.com?subject=${encodeURIComponent('Sign idea' + (name ? ': ' + name : ''))}&body=${encodeURIComponent(full.replace(/\n/g, '\r\n'))}`;
     if (touched && MOBILE) $('bartext').href = $('send').href;
-    $('copy').hidden = !!(state.logo || state.photo);
+    $('copy').hidden = !!(state.logo || state.photo); $('more').href = link();
+    // The contact form offers to include the design
+    if (touched) try { sessionStorage.setItem('design', state.logo || state.photo ? '' : link()); } catch {}
     canvas.setAttribute('aria-label', state.logo ? `Preview of your logo as a lit sign${place}` : `Preview of a sign reading ${name || 'Your Name'}, ${style} in ${color}${state.photo ? ' on your building' : state.roof ? ' with matching roofline lighting' : ''}, ${state.on ? 'lit at night' : 'switched off'}`);
     draw();
   }
@@ -708,16 +711,18 @@
     catch { history.replaceState(null, '', link()); say('Copy the address at the top of your browser to share this sign.'); }
   };
   document.querySelector('.panel').addEventListener('input', () => { touched = true; update(); });
-  document.querySelector('#compare input').oninput = e => $('compare').style.setProperty('--x', e.target.value + '%');
+  const slide = document.querySelector('#compare input');
+  if (slide) slide.oninput = e => $('compare').style.setProperty('--x', e.target.value + '%');
   if (!MOBILE) $('send').textContent = 'Email Scotty this idea';
 
   const loadFont = () => Promise.race([document.fonts.load(FONTS[state.font][1]).catch(() => {}), new Promise(r => setTimeout(r, 2500))]);
-  function resize() {
+  function measure() {
     const r = canvas.getBoundingClientRect();
-    if (!r.width || (Math.round(r.width) === W && Math.round(r.height) === H)) return;
+    if (!r.width || (Math.round(r.width) === W && Math.round(r.height) === H)) return false;
     W = Math.round(r.width); H = Math.round(r.height); S = Math.min(devicePixelRatio || 1, W > 900 ? 1.5 : 2);
-    canvas.width = W * S; canvas.height = H * S; version++; buildWall(); draw();
+    canvas.width = W * S; canvas.height = H * S; version++; return true;
   }
+  const resize = () => { if (measure()) { buildWall(); draw(); } };
   // Browsers may restore typed text after going back
   state.text = $('name').value; state.tag = $('tag').value; state.roof = $('roof').checked;
   if (readLink()) $('design').scrollIntoView();
@@ -725,5 +730,10 @@
   update();
   // Let the page appear first, then draw the sign
   const painted = new Promise(r => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 400); });
-  Promise.all([loadFont(), painted]).then(() => { new ResizeObserver(resize).observe(canvas); resize(); animatePower(); });
+  // Short steps with a breath between them, so scrolling and taps never wait
+  const breath = () => new Promise(r => setTimeout(r, 0));
+  Promise.all([loadFont(), painted]).then(async () => {
+    measure(); await breath(); buildWall(); await breath(); draw(); await breath();
+    new ResizeObserver(resize).observe(canvas); animatePower();
+  });
 })();
