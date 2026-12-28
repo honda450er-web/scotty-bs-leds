@@ -301,10 +301,14 @@
   }
 
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  // Redraw once, right after the screen has shown the tap or the typed letter
+  let due = false, rewall = false;
+  const settle = () => { if (due) { due = false; if (rewall) { rewall = false; buildWall(); } draw(); } };
+  const redraw = () => { if (!due) { due = true; requestAnimationFrame(() => setTimeout(settle, 0)); } };
   function animatePower() {
     cancelAnimationFrame(raf);
     const from = power, to = state.on ? 1 : 0, ms = to ? 900 : 250;
-    if (calm.matches) { power = to; draw(); return; }
+    if (calm.matches) { power = to; redraw(); return; }
     // Draw the sign unlit and lit once each, then fade between the two: far lighter work for phones
     const copy = () => { const c = make(canvas.width, canvas.height); c.getContext('2d').drawImage(canvas, 0, 0); return c; };
     const snap = v => {
@@ -314,8 +318,8 @@
     };
     const mine = ++version; let dark = null, lit = null, begun = 0;
     const step = now => {
-      if (mine !== version) { power = to; draw(); return; }
-      if (!dark) { dark = snap(0); raf = requestAnimationFrame(step); return; }
+      if (mine !== version) { power = to; redraw(); return; }
+      if (!dark) { settle(); dark = snap(0); raf = requestAnimationFrame(step); return; }
       if (!lit) { lit = snap(1); raf = requestAnimationFrame(step); return; }
       begun = begun || now;
       const t = Math.min(1, (now - begun) / ms);
@@ -365,7 +369,7 @@
     // The contact form offers to include the design
     if (touched) try { sessionStorage.setItem('design', state.logo || state.photo ? '' : link()); } catch {}
     canvas.setAttribute('aria-label', state.logo ? `Preview of your logo as a lit sign${place}` : `Preview of a sign reading ${name || SAMPLE}, ${style} in ${color}${state.photo ? ' on your building' : state.roof ? ' with matching roofline lighting' : ''}, ${state.on ? 'lit at night' : 'switched off'}`);
-    draw();
+    redraw();
   }
 
   const radios = (id, list, html) => {
@@ -378,7 +382,7 @@
   $('colors').insertAdjacentHTML('afterbegin', '<label id="brand" hidden><input type="radio" name="colors" id="colors-own" value="own"><span class="match">My logo\'s colors</span></label>');
   radios('walls', WALLS, x => `<span>${x}</span>`);
   radios('colors2', [['Match', '']].concat(COLORS), x => x[1] ? `<span class="dot" style="--c:${x[1]}" title="${x[0]}"><i>${x[0]}</i></span>` : '<span class="match">Match</span>');
-  $('walls').onchange = e => { state.wall = +e.target.value; buildWall(); update(); };
+  $('walls').onchange = e => { state.wall = +e.target.value; rewall = true; update(); };
   $('colors2').onchange = e => { state.color2 = e.target.value - 1; update(); };
   $('tag').oninput = e => { state.tag = e.target.value; update(); };
   let last = -1;
@@ -402,7 +406,7 @@
   const say = t => { $('saved').textContent = t; };
   const canShare = (() => { try { return matchMedia('(pointer: coarse)').matches && navigator.canShare({ files: [new File(['x'], 'x.png', { type: 'image/png' })] }); } catch { return false; } })();
   if (canShare) $('save').textContent = 'Share picture';
-  $('save').onclick = () => canvas.toBlob(async b => {
+  $('save').onclick = () => (settle(), canvas).toBlob(async b => {
     if (canShare) {
       try { await navigator.share({ files: [new File([b], 'my-sign-idea.png', { type: 'image/png' })] }); return; }
       catch (e) { if (e.name === 'AbortError') return; }
@@ -692,13 +696,13 @@
   }; };
   pick('logo', async f => { await readLogo(f); say('Your logo is a sign. It stays on your device until you send it.'); });
   pick('photo', async f => { state.photo = await readImage(f, 1800); say('Drag the sign into place. Your photo stays on your device.'); });
-  $('size').oninput = e => { state.size = +e.target.value; draw(); };
+  $('size').oninput = e => { state.size = +e.target.value; redraw(); };
   $('reset').onclick = () => { state.logo = state.photo = null; state.px = .5; state.py = .4; state.size = 1; $('size').value = 1; say(''); mode(); };
   $('name').addEventListener('input', () => { if (state.logo) { state.logo = null; mode(); } });
   const move = e => {
     if (!state.photo || !(e.buttons || e.type === 'pointerdown')) return;
     const r = canvas.getBoundingClientRect();
-    state.px = Math.max(.05, Math.min(.95, (e.clientX - r.left) / r.width)); state.py = Math.max(.05, Math.min(.95, (e.clientY - r.top) / r.height)); draw();
+    state.px = Math.max(.05, Math.min(.95, (e.clientX - r.left) / r.width)); state.py = Math.max(.05, Math.min(.95, (e.clientY - r.top) / r.height)); redraw();
   };
   canvas.onpointerdown = e => { if (state.photo) { canvas.setPointerCapture(e.pointerId); move(e); } };
   canvas.onpointermove = move;
